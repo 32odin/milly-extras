@@ -263,6 +263,54 @@ def validate_theme(folder: Path) -> list[str]:
     return errors
 
 
+def validate_preset_vault(path: Path, prefix: str) -> list[str]:
+    errors: list[str] = []
+    try:
+        data = load_toml(path)
+    except Exception as error:  # tomllib.TOMLDecodeError and IO failures
+        return [f"{prefix}: vault.toml: {error}"]
+    extra = set(data) - {"appearance", "plugins"}
+    if extra:
+        errors.append(f"{prefix}: unknown vault.toml sections: {sorted(extra)}")
+    appearance = data.get("appearance", {})
+    if not isinstance(appearance, dict):
+        errors.append(f"{prefix}: vault.toml `appearance` must be a table")
+    else:
+        extra_appearance = set(appearance) - {"theme", "accent"}
+        if extra_appearance:
+            errors.append(
+                f"{prefix}: unknown appearance keys: {sorted(extra_appearance)}"
+            )
+        theme = appearance.get("theme")
+        if theme is not None and (
+            not isinstance(theme, str) or not theme.strip()
+        ):
+            errors.append(f"{prefix}: appearance.theme must be a non-empty string")
+        accent = appearance.get("accent")
+        if accent is not None and (
+            not isinstance(accent, str) or parse_hex(accent) is None
+        ):
+            errors.append(f"{prefix}: appearance.accent must be #rrggbb")
+    plugins = data.get("plugins", {})
+    if not isinstance(plugins, dict):
+        errors.append(f"{prefix}: vault.toml `plugins` must be a table")
+    else:
+        extra_plugins = set(plugins) - {"enabled", "disabled"}
+        if extra_plugins:
+            errors.append(f"{prefix}: unknown plugins keys: {sorted(extra_plugins)}")
+        for key in ("enabled", "disabled"):
+            value = plugins.get(key)
+            if value is None:
+                continue
+            if not isinstance(value, list) or any(
+                not isinstance(item, str) or not item.strip() for item in value
+            ):
+                errors.append(
+                    f"{prefix}: plugins.{key} must be a list of plugin ids"
+                )
+    return errors
+
+
 def validate_presets(presets_dir: Path) -> list[str]:
     errors: list[str] = []
     if not presets_dir.exists():
@@ -275,8 +323,11 @@ def validate_presets(presets_dir: Path) -> list[str]:
             errors.append(f"{prefix}: unsafe preset folder name")
         if not (folder / "README.md").is_file():
             errors.append(f"{prefix}: README.md is missing")
-        if not (folder / "vault.toml").is_file():
+        vault = folder / "vault.toml"
+        if not vault.is_file():
             errors.append(f"{prefix}: vault.toml is missing")
+        else:
+            errors.extend(validate_preset_vault(vault, prefix))
     return errors
 
 
@@ -347,7 +398,8 @@ def main() -> int:
         return 1
     plugins = len([p for p in (common.PLUGINS_DIR).iterdir() if p.is_dir()]) if common.PLUGINS_DIR.is_dir() else 0
     themes = len([p for p in (common.THEMES_DIR).iterdir() if p.is_dir()]) if common.THEMES_DIR.is_dir() else 0
-    print(f"validation passed: {plugins} plugin(s), {themes} theme(s)")
+    presets = len([p for p in (common.PRESETS_DIR).iterdir() if p.is_dir()]) if common.PRESETS_DIR.is_dir() else 0
+    print(f"validation passed: {plugins} plugin(s), {themes} theme(s), {presets} preset(s)")
     return 0
 
 

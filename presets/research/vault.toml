@@ -1,0 +1,6 @@
+[appearance]
+theme = "light"
+accent = "#6a8695"
+
+[plugins]
+enabled = ["milly.core", "milly.mermaid", "milly.math", "milly.bases", "milly.dataview", "milly.books"]

@@ -89,6 +89,21 @@ class ValidateTests(unittest.TestCase):
         self.assertIsNotNone(common.zip_path_problem("assets\\logo.png"))
         self.assertIsNotNone(common.zip_path_problem("assets/CON.png"))
 
+    def test_preset_vault_rejects_unknown_sections_and_bad_colors(self) -> None:
+        path = self.temp / "vault.toml"
+        path.write_text(
+            '[appearance]\ntheme = "dark"\naccent = "red"\n\n[extra]\nvalue = 1\n',
+            encoding="utf-8",
+        )
+        errors = validate.validate_preset_vault(path, "presets/demo")
+        self.assertTrue(any("unknown vault.toml sections" in error for error in errors))
+        self.assertTrue(any("appearance.accent" in error for error in errors))
+        path.write_text(
+            '[appearance]\ntheme = "dark"\naccent = "#587382"\n\n[plugins]\nenabled = ["milly.core"]\n',
+            encoding="utf-8",
+        )
+        self.assertEqual(validate.validate_preset_vault(path, "presets/demo"), [])
+
 
 class CatalogTests(unittest.TestCase):
     def test_valid_catalog(self) -> None:
@@ -154,6 +169,28 @@ class CatalogTests(unittest.TestCase):
         duplicate = dict(base, sha256="a" * 64)
         errors = catalog.validate_catalog_data({"plugins": [duplicate, duplicate]})
         self.assertTrue(any("duplicate" in error for error in errors))
+
+    def test_build_catalog_includes_presets_with_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "plugins").mkdir()
+            preset = root / "presets" / "focus"
+            preset.mkdir(parents=True)
+            (preset / "vault.toml").write_text(
+                '[appearance]\ntheme = "dark"\n', encoding="utf-8"
+            )
+            (preset / "README.md").write_text(
+                "# Focused writing\n\nA calm dark profile for long-form writing.\n\n## Install\n",
+                encoding="utf-8",
+            )
+            built, errors = catalog.build_catalog(root / "dist", root=root)
+            self.assertEqual(errors, [])
+            self.assertEqual(len(built["presets"]), 1)
+            entry = built["presets"][0]
+            self.assertEqual(entry["id"], "focus")
+            self.assertEqual(entry["name"], "Focused writing")
+            self.assertIn("calm dark profile", entry["description"])
+            self.assertTrue(entry["download"].endswith("/presets/focus/vault.toml"))
 
 
 if __name__ == "__main__":

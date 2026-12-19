@@ -17,7 +17,9 @@ https://32odin.github.io/milly-extras/catalog.json
 
 ### Темы
 
-Скопируйте папку темы в vault и укажите её в профиле:
+В Milly откройте **Настройки → Плагины → Открыть каталог расширений → Темы**,
+чтобы установить и применить тему с превью в один клик. Для ручной установки
+скопируйте папку темы в vault и укажите её в профиле:
 
 ```text
 <vault>/.milly/themes/<name>/theme.toml
@@ -34,15 +36,18 @@ theme = "<name>"
 
 ### Пресеты
 
-Готовые примеры `.milly/vault.toml` — в [`presets/`](presets/). Это только
-шаблоны; ваши настройки приложения и токены никуда не отправляются.
+Готовые примеры `.milly/vault.toml` — в [`presets/`](presets/). В Milly откройте
+**Настройки → Плагины → Открыть каталог расширений → Пресеты → Применить
+профиль**, чтобы заменить профиль vault в один клик, или скопируйте `vault.toml`
+вручную. Это только шаблоны; ваши настройки приложения и токены никуда не
+отправляются.
 
 ## Структура
 
 ```text
 plugins/<id>/       исходники Lua-пака: manifest.toml, main.lua, assets/, README, LICENSE
 themes/<name>/      тема Milly: theme.toml, preview.png, README, LICENSE
-presets/<name>/     шаблоны профиля vault
+presets/<name>/     шаблон профиля vault: vault.toml, README
 scripts/            валидация, сборка, каталог, релиз и превью (Python 3, только stdlib)
 site/               статический индекс Pages; catalog.json генерирует CI
 catalog.json        генерируется при публикации, руками не правится

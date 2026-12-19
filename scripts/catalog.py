@@ -28,6 +28,8 @@ REQUIRED_ENTRY_KEYS = {"id", "name", "version", "download", "sha256"}
 OPTIONAL_ENTRY_KEYS = {"description", "signature"}
 THEME_REQUIRED_KEYS = {"id", "name", "mode", "download"}
 THEME_OPTIONAL_KEYS = {"description", "preview", "license"}
+PRESET_REQUIRED_KEYS = {"id", "name", "download"}
+PRESET_OPTIONAL_KEYS = {"description"}
 
 
 def tag_for(plugin_id: str, version: str) -> str:
@@ -89,12 +91,50 @@ def validate_theme_entry(entry: object, index: int, seen: set[str]) -> list[str]
     return errors
 
 
+def validate_preset_entry(entry: object, index: int, seen: set[str]) -> list[str]:
+    errors: list[str] = []
+    prefix = f"catalog: presets[{index}]"
+    if not isinstance(entry, dict):
+        return [f"{prefix}: must be an object"]
+    keys = set(entry)
+    missing = PRESET_REQUIRED_KEYS - keys
+    unknown = keys - PRESET_REQUIRED_KEYS - PRESET_OPTIONAL_KEYS
+    if missing:
+        errors.append(f"{prefix}: missing keys: {sorted(missing)}")
+    if unknown:
+        errors.append(f"{prefix}: unknown keys: {sorted(unknown)}")
+
+    preset_id = entry.get("id")
+    if isinstance(preset_id, str):
+        prefix = f"catalog: preset `{preset_id}`"
+        if not safe_slug(preset_id):
+            errors.append(f"{prefix}: unsafe id")
+        if preset_id.casefold() in seen:
+            errors.append(f"{prefix}: duplicate id")
+        seen.add(preset_id.casefold())
+    else:
+        errors.append(f"{prefix}: `id` must be a string")
+
+    for key in ("name", "download"):
+        if key in entry and (not isinstance(entry[key], str) or not entry[key].strip()):
+            errors.append(f"{prefix}: `{key}` must be a non-empty string")
+    download = entry.get("download")
+    if isinstance(download, str) and (
+        not download.startswith("https://") or not download.endswith(".toml")
+    ):
+        errors.append(f"{prefix}: download must be an https:// .toml URL")
+    description = entry.get("description")
+    if description is not None and not isinstance(description, str):
+        errors.append(f"{prefix}: `description` must be a string")
+    return errors
+
+
 def validate_catalog_data(data: object) -> list[str]:
     errors: list[str] = []
     if not isinstance(data, dict):
         return ["catalog: root must be a JSON object"]
-    if not set(data) <= {"plugins", "themes"}:
-        errors.append("catalog: root keys must be `plugins` and optional `themes`")
+    if not set(data) <= {"plugins", "themes", "presets"}:
+        errors.append("catalog: root keys must be `plugins` and optional `themes`/`presets`")
     plugins = data.get("plugins")
     if not isinstance(plugins, list):
         return errors + ["catalog: `plugins` must be an array"]
@@ -161,6 +201,13 @@ def validate_catalog_data(data: object) -> list[str]:
     seen_themes: set[str] = set()
     for index, entry in enumerate(themes):
         errors.extend(validate_theme_entry(entry, index, seen_themes))
+
+    presets = data.get("presets", [])
+    if not isinstance(presets, list):
+        return errors + ["catalog: `presets` must be an array"]
+    seen_presets: set[str] = set()
+    for index, entry in enumerate(presets):
+        errors.extend(validate_preset_entry(entry, index, seen_presets))
     return errors
 
 
@@ -256,12 +303,13 @@ def build_catalog(
         entries.append(entry)
 
     themes = build_theme_entries(root)
-    catalog = {"plugins": entries, "themes": themes}
+    presets = build_preset_entries(root)
+    catalog = {"plugins": entries, "themes": themes, "presets": presets}
     errors.extend(validate_catalog_data(catalog))
     return catalog, errors
 
 
-def theme_readme_metadata(folder: Path, fallback_name: str) -> tuple[str, str]:
+def readme_metadata(folder: Path, fallback_name: str) -> tuple[str, str]:
     readme = folder / "README.md"
     if not readme.is_file():
         return fallback_name, ""
@@ -307,7 +355,7 @@ def build_theme_entries(root: Path) -> list[dict[str, str]]:
             continue
         theme_id = folder.name
         mode = theme.get("mode", "light")
-        name, description = theme_readme_metadata(folder, theme_id)
+        name, description = readme_metadata(folder, theme_id)
         entry: dict[str, str] = {
             "id": theme_id,
             "name": name,
@@ -315,6 +363,29 @@ def build_theme_entries(root: Path) -> list[dict[str, str]]:
             "license": "MIT",
             "download": f"{PAGES_BASE}/themes/{theme_id}/theme.toml",
             "preview": f"{PAGES_BASE}/themes/{theme_id}/preview.png",
+        }
+        if description:
+            entry["description"] = description
+        entries.append(entry)
+    return entries
+
+
+def build_preset_entries(root: Path) -> list[dict[str, str]]:
+    presets_dir = root / "presets"
+    if not presets_dir.is_dir():
+        return []
+    entries: list[dict[str, str]] = []
+    for folder in sorted(presets_dir.iterdir()):
+        if not folder.is_dir() or folder.name.startswith("."):
+            continue
+        if not (folder / "vault.toml").is_file():
+            continue
+        preset_id = folder.name
+        name, description = readme_metadata(folder, preset_id)
+        entry = {
+            "id": preset_id,
+            "name": name,
+            "download": f"{PAGES_BASE}/presets/{preset_id}/vault.toml",
         }
         if description:
             entry["description"] = description

@@ -40,8 +40,12 @@
   <div id="plugins" class="card"><p>Loading catalog…</p></div>
 
   <h2>Themes</h2>
-  <p>Copy a folder to <code>&lt;vault&gt;/.milly/themes/&lt;name&gt;/</code> and set <code>appearance.theme</code> in <code>.milly/vault.toml</code>.</p>
+  <p>Open <strong>Settings → Plugins → Open extension catalog → Themes</strong> in Milly, or copy a folder to <code>&lt;vault&gt;/.milly/themes/&lt;name&gt;/</code> and set <code>appearance.theme</code> in <code>.milly/vault.toml</code>.</p>
   <div id="themes" class="grid"></div>
+
+  <h2>Presets</h2>
+  <p>Open <strong>Settings → Plugins → Open extension catalog → Presets → Apply profile</strong> in Milly, or copy a preset's <code>vault.toml</code> to <code>&lt;vault&gt;/.milly/vault.toml</code>.</p>
+  <div id="presets" class="card"><p>Loading presets:</p></div>
 
   <footer>
     <a href="https://github.com/32odin/milly-extras">Source</a> · AGPL-3.0-only · Themes keep their upstream MIT licenses.
@@ -61,12 +65,28 @@
   ).join("");
   fetch("catalog.json").then(r => r.json()).then(data => {
     const box = document.getElementById("plugins");
-    if (!data.plugins || !data.plugins.length) { box.innerHTML = "<p>No plugins published yet.</p>"; return; }
-    box.innerHTML = data.plugins.map(p =>
-      `<div><h3>${p.name} <span class="meta">${p.version}</span></h3>` +
-      `<div class="meta"><code>${p.id}</code>${p.description ? " — " + p.description : ""}</div></div>`
-    ).join("<hr>");
-  }).catch(() => { document.getElementById("plugins").innerHTML = "<p>Catalog is not published yet.</p>"; });
+    if (!data.plugins || !data.plugins.length) {
+      box.innerHTML = "<p>No plugins published yet.</p>";
+    } else {
+      box.innerHTML = data.plugins.map(p =>
+        `<div><h3>${p.name} <span class="meta">${p.version}</span></h3>` +
+        `<div class="meta"><code>${p.id}</code>${p.description ? " - " + p.description : ""}</div></div>`
+      ).join("<hr>");
+    }
+    const presets = document.getElementById("presets");
+    if (!data.presets || !data.presets.length) {
+      presets.innerHTML = "<p>No presets published yet.</p>";
+    } else {
+      presets.innerHTML = data.presets.map(p =>
+        `<div><h3>${p.name} <span class="meta"><code>${p.id}</code></span></h3>` +
+        `<div class="meta">${p.description ? p.description + " - " : ""}` +
+        `<a href="${p.download}">vault.toml</a></div></div>`
+      ).join("<hr>");
+    }
+  }).catch(() => {
+    document.getElementById("plugins").innerHTML = "<p>Catalog is not published yet.</p>";
+    document.getElementById("presets").innerHTML = "<p>Catalog is not published yet.</p>";
+  });
 </script>
 </body>
 </html>
