@@ -1,0 +1,9 @@
+id = "music.blocks"
+name = "Music blocks"
+version = "0.1.0"
+api_version = 8
+entry = "main.lua"
+description = "Render guitar tabs with chords and lyrics, chord diagrams, drum patterns and simple staff scores in fenced blocks."
+author = "Milly community"
+repo = "https://github.com/32odin/milly-extras"
+homepage = "https://github.com/32odin/milly-extras/tree/main/plugins/music.blocks"

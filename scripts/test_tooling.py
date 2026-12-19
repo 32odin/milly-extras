@@ -31,6 +31,17 @@ class PackTests(unittest.TestCase):
             names = archive.namelist()
         self.assertEqual(names, ["manifest.toml", "main.lua"])
 
+    def test_music_blocks_is_a_valid_portable_pack(self) -> None:
+        import io
+        import zipfile
+
+        folder = common.PLUGINS_DIR / "music.blocks"
+        self.assertEqual(validate.validate_plugin(folder), [])
+        name, data = pack.build_pack(folder)
+        self.assertEqual(name, "music.blocks-0.1.0.millypack")
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
+
 
 class ValidateTests(unittest.TestCase):
     def setUp(self) -> None:
