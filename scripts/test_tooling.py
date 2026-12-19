@@ -90,6 +90,47 @@ class CatalogTests(unittest.TestCase):
         }
         self.assertEqual(catalog.validate_catalog_data({"plugins": [entry]}), [])
 
+    def test_catalog_themes_are_validated(self) -> None:
+        theme = {
+            "id": "minimal-light",
+            "name": "Minimal Light",
+            "mode": "light",
+            "download": "https://32odin.github.io/milly-extras/themes/minimal-light/theme.toml",
+            "preview": "https://32odin.github.io/milly-extras/themes/minimal-light/preview.png",
+        }
+        self.assertEqual(
+            catalog.validate_catalog_data({"plugins": [], "themes": [theme]}), []
+        )
+        bad = dict(theme, mode="sepia")
+        errors = catalog.validate_catalog_data({"plugins": [], "themes": [bad]})
+        self.assertTrue(any("mode" in error for error in errors))
+        builtin = dict(theme, id="dark")
+        errors = catalog.validate_catalog_data({"plugins": [], "themes": [builtin]})
+        self.assertTrue(any("built-in theme" in error for error in errors))
+
+    def test_build_catalog_includes_themes_with_metadata(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "plugins").mkdir()
+            theme = root / "themes" / "demo-light"
+            theme.mkdir(parents=True)
+            (theme / "theme.toml").write_text('mode = "light"\n', encoding="utf-8")
+            (theme / "README.md").write_text(
+                "# Demo Light\n\nA calm demo palette from **Demo**.\n\n## Install\n",
+                encoding="utf-8",
+            )
+            built, errors = catalog.build_catalog(root / "dist", root=root)
+            self.assertEqual(errors, [])
+            self.assertEqual(len(built["themes"]), 1)
+            entry = built["themes"][0]
+            self.assertEqual(entry["id"], "demo-light")
+            self.assertEqual(entry["name"], "Demo Light")
+            self.assertEqual(entry["mode"], "light")
+            self.assertIn("calm demo palette", entry["description"])
+            self.assertTrue(entry["download"].endswith("/themes/demo-light/theme.toml"))
+
     def test_catalog_rejects_unsigned_bad_hash_and_duplicate(self) -> None:
         base = {
             "id": "demo.pack",
