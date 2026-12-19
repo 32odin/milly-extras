@@ -1,0 +1,5 @@
+dist/
+site/catalog.json
+__pycache__/
+*.pyc
+.venv/

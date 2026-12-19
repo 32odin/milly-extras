@@ -1,0 +1,32 @@
+id = "callout.insert"
+name = "Callout templates"
+version = "0.1.0"
+api_version = 8
+entry = "main.lua"
+description = "Insert note, tip, warning and question callouts from the note menu."
+author = "Milly community"
+repo = "https://github.com/32odin/milly-extras"
+homepage = "https://github.com/32odin/milly-extras/tree/main/plugins/callout.insert"
+
+[permissions]
+vault_write = true
+
+[[commands]]
+id = "callout.insert.note"
+title = "Callout: note"
+menus = ["note"]
+
+[[commands]]
+id = "callout.insert.tip"
+title = "Callout: tip"
+menus = ["note"]
+
+[[commands]]
+id = "callout.insert.warning"
+title = "Callout: warning"
+menus = ["note"]
+
+[[commands]]
+id = "callout.insert.question"
+title = "Callout: question"
+menus = ["note"]

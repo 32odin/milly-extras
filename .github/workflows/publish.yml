@@ -1,0 +1,76 @@
+name: publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install minisign
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y minisign
+      - name: Validate repository content
+        run: python3 scripts/validate.py
+      - name: Tooling tests
+        run: python3 -m unittest discover -s scripts -p "test_*.py" -v
+      - name: Build packages
+        run: python3 scripts/pack.py --out dist
+      - name: Sign packages
+        env:
+          MILLY_CATALOG_SIGNING_KEY: ${{ secrets.MILLY_CATALOG_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MILLY_CATALOG_SIGNING_KEY:-}" ]; then
+            echo "::error::MILLY_CATALOG_SIGNING_KEY secret is not configured"
+            exit 1
+          fi
+          key="$RUNNER_TEMP/milly-catalog.key"
+          printf '%s' "$MILLY_CATALOG_SIGNING_KEY" | base64 -d > "$key"
+          chmod 600 "$key"
+          trap 'rm -f "$key"' EXIT
+          for pack in dist/*.millypack; do
+            minisign -Sm "$pack" -s "$key"
+          done
+      - name: Build signed catalog
+        run: |
+          mkdir -p site/themes site/presets
+          cp -R themes/. site/themes/
+          if [ -d presets ]; then cp -R presets/. site/presets/; fi
+          python3 scripts/catalog.py build --dist dist --out site/catalog.json --require-signatures
+      - name: Publish plugin releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release.py --dist dist --repo "${{ github.repository }}"
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          retention-days: 1
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

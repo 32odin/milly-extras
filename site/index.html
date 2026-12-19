@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Milly Extras</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #ffffff; --surface: #f5f5f5; --text: #1a1a1a; --muted: #666; --border: #dedede; --accent: #587382; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #1e1e1e; --surface: #262626; --text: #e0e0e0; --muted: #999; --border: #363636; --accent: #889eaa; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { max-width: 880px; margin: 0 auto; padding: 40px 20px 64px; }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    h2 { margin: 36px 0 12px; font-size: 20px; }
+    p { margin: 8px 0; color: var(--muted); }
+    a { color: var(--accent); }
+    code { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin: 10px 0; }
+    .card h3 { margin: 0 0 4px; font-size: 16px; }
+    .card .meta { color: var(--muted); font-size: 13px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+    .grid img { width: 100%; border-radius: 8px; border: 1px solid var(--border); display: block; }
+    .grid a { text-decoration: none; color: var(--text); }
+    footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Milly Extras</h1>
+  <p>Community plugins, themes and vault presets for <a href="https://github.com/32odin/Milly">Milly</a>.</p>
+
+  <h2>Catalog for Milly</h2>
+  <div class="card">
+    <p>Paste this URL into <strong>Settings → Plugins → Catalog URL</strong>:</p>
+    <p><code id="catalog-url">catalog.json</code></p>
+    <p>The catalog is signed; Milly verifies packages with its built-in key.</p>
+  </div>
+
+  <h2>Plugins</h2>
+  <div id="plugins" class="card"><p>Loading catalog…</p></div>
+
+  <h2>Themes</h2>
+  <p>Copy a folder to <code>&lt;vault&gt;/.milly/themes/&lt;name&gt;/</code> and set <code>appearance.theme</code> in <code>.milly/vault.toml</code>.</p>
+  <div id="themes" class="grid"></div>
+
+  <footer>
+    <a href="https://github.com/32odin/milly-extras">Source</a> · AGPL-3.0-only · Themes keep their upstream MIT licenses.
+  </footer>
+</main>
+<script>
+  const catalogUrl = new URL("catalog.json", location.href).href;
+  document.getElementById("catalog-url").textContent = catalogUrl;
+  const themes = [
+    "minimal-light", "minimal-dark", "things-light", "things-dark",
+    "catppuccin-latte", "catppuccin-mocha", "gruvbox-light", "gruvbox-dark"
+  ];
+  document.getElementById("themes").innerHTML = themes.map(name =>
+    `<a class="card" href="themes/${name}/">` +
+    `<img src="themes/${name}/preview.png" alt="${name} preview" loading="lazy">` +
+    `<div style="margin-top:8px">${name}</div></a>`
+  ).join("");
+  fetch("catalog.json").then(r => r.json()).then(data => {
+    const box = document.getElementById("plugins");
+    if (!data.plugins || !data.plugins.length) { box.innerHTML = "<p>No plugins published yet.</p>"; return; }
+    box.innerHTML = data.plugins.map(p =>
+      `<div><h3>${p.name} <span class="meta">${p.version}</span></h3>` +
+      `<div class="meta"><code>${p.id}</code>${p.description ? " — " + p.description : ""}</div></div>`
+    ).join("<hr>");
+  }).catch(() => { document.getElementById("plugins").innerHTML = "<p>Catalog is not published yet.</p>"; });
+</script>
+</body>
+</html>

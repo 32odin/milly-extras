@@ -1,0 +1,26 @@
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate repository content
+        run: python3 scripts/validate.py
+      - name: Tooling tests
+        run: python3 -m unittest discover -s scripts -p "test_*.py" -v
+      - name: Build unsigned packages
+        run: python3 scripts/pack.py --out dist
+      - name: Build unsigned catalog
+        run: python3 scripts/catalog.py build --dist dist --out dist/catalog.json

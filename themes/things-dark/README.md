@@ -1,0 +1,22 @@
+# Things Dark
+
+Milly vault theme adapted from the **Things** theme for Obsidian
+by colineckert.
+
+- Upstream: https://github.com/colineckert/obsidian-things
+- Upstream license: MIT (the original license is kept in `LICENSE`)
+- Mode: `dark`
+- Palette basis: the Things light/dark base colours and accent palette, mapped onto Milly's 20 vault-theme colour tokens.
+
+## Install
+
+1. Copy this folder to `<vault>/.milly/themes/things-dark/`.
+2. Set `appearance.theme = "things-dark"` in `<vault>/.milly/vault.toml`.
+3. Milly watches `theme.toml` and applies the theme live.
+
+## Limitations
+
+Milly vault themes only recolour the supported semantic tokens
+(`bg_canvas`, `editor_bg`, text, borders, accent, icons and the seven Markdown
+highlight tones). Obsidian CSS snippets, Style Settings options, fonts,
+spacing, translucency and custom callout art are not part of this port.
