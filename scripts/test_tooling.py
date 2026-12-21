@@ -157,6 +157,20 @@ class PackTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
+    def test_browser_capture_extension_is_valid(self) -> None:
+        folder = common.ROOT / "browser-extension"
+        self.assertEqual(validate.validate_browser_extension(common.ROOT), [])
+        manifest = __import__("json").loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["manifest_version"], 3)
+        self.assertEqual(manifest["action"]["default_popup"], "popup.html")
+        self.assertEqual(manifest["permissions"], ["activeTab", "scripting"])
+        popup = (folder / "popup.js").read_text(encoding="utf-8")
+        self.assertIn("milly://capture?", popup)
+        self.assertIn("URLSearchParams", popup)
+        readme = (folder / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Inbox/", readme)
+        self.assertIn("title", readme)
+
     def test_presets_are_valid_and_documented(self) -> None:
         expected = {"focus", "research", "journal", "study", "project"}
         folders = {

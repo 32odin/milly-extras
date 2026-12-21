@@ -331,6 +331,48 @@ def validate_presets(presets_dir: Path) -> list[str]:
     return errors
 
 
+def validate_browser_extension(root: Path) -> list[str]:
+    folder = root / "browser-extension"
+    errors: list[str] = []
+    if not folder.is_dir():
+        return ["browser-extension/ directory is missing"]
+    manifest_path = folder / "manifest.json"
+    if not manifest_path.is_file():
+        return ["browser-extension/manifest.json is missing"]
+    import json
+
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        return [f"browser-extension/manifest.json: {error}"]
+    if not isinstance(manifest, dict):
+        return ["browser-extension/manifest.json: expected a JSON object"]
+    if manifest.get("manifest_version") != 3:
+        errors.append("browser-extension/manifest.json: manifest_version must be 3")
+    for key in ("name", "version", "description"):
+        if not isinstance(manifest.get(key), str) or not manifest[key].strip():
+            errors.append(f"browser-extension/manifest.json: `{key}` is required")
+    action = manifest.get("action")
+    popup = action.get("default_popup") if isinstance(action, dict) else None
+    if not isinstance(popup, str) or not popup:
+        errors.append("browser-extension/manifest.json: action.default_popup is required")
+    else:
+        if not (folder / popup).is_file():
+            errors.append(f"browser-extension: popup `{popup}` is missing")
+    permissions = manifest.get("permissions", [])
+    if not isinstance(permissions, list) or any(not isinstance(item, str) for item in permissions):
+        errors.append("browser-extension/manifest.json: permissions must be a list of strings")
+    elif not set(permissions).issubset({"activeTab", "scripting"}):
+        errors.append("browser-extension/manifest.json: unexpected permissions")
+    for name in ("popup.html", "popup.js", "popup.css", "README.md"):
+        if not (folder / name).is_file():
+            errors.append(f"browser-extension/{name} is missing")
+    popup_js = folder / "popup.js"
+    if popup_js.is_file() and "milly://capture?" not in popup_js.read_text(encoding="utf-8"):
+        errors.append("browser-extension/popup.js: capture URI is missing")
+    return errors
+
+
 def validate_repository(root: Path | None = None) -> tuple[list[str], list[str]]:
     root = root or common.ROOT
     errors: list[str] = []
@@ -379,6 +421,7 @@ def validate_repository(root: Path | None = None) -> tuple[list[str], list[str]]
             seen_names[folded] = folder.name
 
     errors.extend(validate_presets(presets_dir))
+    errors.extend(validate_browser_extension(root))
 
     catalog_path = root / "catalog.json"
     if catalog_path.exists():
