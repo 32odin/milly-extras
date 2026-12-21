@@ -189,7 +189,7 @@ class PackTests(unittest.TestCase):
         folder = common.PLUGINS_DIR / "fsrs.panel"
         self.assertEqual(validate.validate_plugin(folder), [])
         manifest = common.load_toml(folder / "manifest.toml")
-        self.assertEqual(manifest["api_version"], common.MAX_API_VERSION)
+        self.assertLessEqual(manifest["api_version"], common.MAX_API_VERSION)
         self.assertEqual(manifest["permissions"], {"vault_read": True})
         main = (folder / "main.lua").read_text(encoding="utf-8")
         self.assertIn('milly.block("fsrs"', main)

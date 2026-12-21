@@ -13,7 +13,7 @@ PRESETS_DIR = ROOT / "presets"
 CATALOG_FILE = ROOT / "catalog.json"
 
 # Must match aquilum_api::API_VERSION in Milly. Bump together with Milly.
-MAX_API_VERSION = 13
+MAX_API_VERSION = 14
 
 # Reserved by Milly built-ins (aquilum-app/plugin-system/src/lib.rs).
 BUILTIN_PLUGIN_IDS = frozenset(
@@ -27,6 +27,9 @@ BUILTIN_PLUGIN_IDS = frozenset(
         "milly.dataview",
         "milly.speech",
         "milly.books",
+        "milly.canvas",
+        "milly.vim",
+        "milly.git",
     }
 )
 
