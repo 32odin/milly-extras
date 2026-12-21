@@ -240,8 +240,7 @@ local function is_today(note, today, daily)
   return true
 end
 
-local function render(ctx)
-  local options = parse_block(ctx.body)
+local function render_dashboard(ctx, options, query, tabbed)
   local page = new_page(ctx)
   local base = page.base
   local small = math.max(9, base - 3)
@@ -286,11 +285,73 @@ local function render(ctx)
     base,
     "text-muted"
   )
+  if tabbed then
+    local refresh = "Refresh"
+    local refresh_size = math.max(10, base - 2)
+    local refresh_w = est_width(refresh, refresh_size)
+    local refresh_x = math.max(8, page.width - refresh_w - 10)
+    add_text(page, refresh, refresh_x, y, refresh_size, "link")
+    page.hits[#page.hits + 1] = {
+      id = "refresh",
+      x = refresh_x - 4,
+      y = y - 3,
+      w = refresh_w + 8,
+      h = refresh_size + 8,
+    }
+  end
   y = y + base * 1.65
 
   local notes = ctx.notes or {}
   local tasks = ctx.tasks or {}
-  if #notes == 0 and #tasks == 0 then
+  local needle = string.lower(trim(query or ""))
+
+  if tabbed and needle ~= "" then
+    local matches = {}
+    for _, note in ipairs(notes) do
+      local path = tostring(note.path or "")
+      local title = tostring(note.title or "")
+      local hay = string.lower(title .. " " .. path)
+      if hay:find(needle, 1, true) then
+        matches[#matches + 1] = note
+      end
+    end
+    y = add_section(page, y, "Search results")
+    if #matches == 0 then
+      y = add_hint(page, y, "No notes match this search.")
+      return finish(page)
+    end
+    local row_h = math.max(28, base * 2.2)
+    for index = 1, math.min(#matches, 8) do
+      local note = matches[index]
+      add_text(
+        page,
+        fit_text(note.title or note.path or "", max_chars(page, 8, base)),
+        8,
+        y + 1,
+        base,
+        "text"
+      )
+      add_text(
+        page,
+        fit_text(note.path or "", max_chars(page, 8, small)),
+        8,
+        y + base * 1.35 + 2,
+        small,
+        "text-muted"
+      )
+      page.hits[#page.hits + 1] = {
+        id = "open:" .. note.path,
+        x = 4,
+        y = y,
+        w = math.max(page.width - 8, 40),
+        h = row_h,
+      }
+      y = y + row_h
+    end
+    return finish(page)
+  end
+
+  if #notes == 0 and #tasks == 0 and not tabbed then
     y = add_hint(page, y, "Notes and tasks will appear here once the vault is indexed.")
     return finish(page)
   end
@@ -308,27 +369,39 @@ local function render(ctx)
 
   -- Today's note card
   y = add_section(page, y, "Today's note")
-  if today_note then
+  if today_note or tabbed then
     local card_h = math.max(42, base * 3.0)
     add_rect(page, 8, y, page.width - 16, card_h, 6, "surface", "text-muted", 1)
     add_text(
       page,
-      fit_text(today_note.title or today_note.path or "Today", max_chars(page, 16, base + 1)),
+      fit_text(today_note and (today_note.title or today_note.path or "Today") or "Open today's note", max_chars(page, 16, base + 1)),
       16,
       y + 7,
       base + 1,
       "text"
     )
+    local detail
+    if today_note then
+      detail = today_note.path or ""
+    else
+      detail = "Create with Daily notes: open today"
+    end
     add_text(
       page,
-      fit_text(today_note.path or "", max_chars(page, 16, small)),
+      fit_text(detail, max_chars(page, 16, small)),
       16,
       y + base * 1.6 + 5,
       small,
       "text-muted"
     )
+    local hit_id
+    if tabbed then
+      hit_id = "command:daily.open"
+    else
+      hit_id = "open:" .. today_note.path
+    end
     page.hits[#page.hits + 1] = {
-      id = "open:" .. today_note.path,
+      id = hit_id,
       x = 4,
       y = y,
       w = math.max(page.width - 8, 40),
@@ -469,5 +542,24 @@ local function render(ctx)
   return finish(page)
 end
 
-milly.block("today", render, { notes = true, tasks = true })
-milly.block("daily", render, { notes = true, tasks = true })
+local function render_block(ctx)
+  return render_dashboard(ctx, parse_block(ctx.body), "", false)
+end
+
+local function render_tab(ctx)
+  local options = parse_block("")
+  options.recent = 5
+  options.task_limit = 5
+  return render_dashboard(ctx, options, ctx.query or "", true)
+end
+
+milly.block("today", render_block, { notes = true, tasks = true })
+milly.block("daily", render_block, { notes = true, tasks = true })
+milly.tab("today", "Today", render_tab, {
+  notes = true,
+  tasks = true,
+  omnibox = "Search notes…",
+})
+milly.command("today.open", "Today: open dashboard", function()
+  return { tab = "today" }
+end, { ribbon = true, menus = {} })

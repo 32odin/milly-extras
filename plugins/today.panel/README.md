@@ -1,7 +1,14 @@
 # Today panel
 
-Renders a compact Today dashboard inside a fenced `today` block (`daily` is
-an alias). It is meant for a daily note or a home note page.
+Opens a **Today** tab (command **Today: open dashboard**, also a ribbon
+button) and renders the same dashboard inside fenced `today` blocks (`daily`
+is an alias). The tab is opt-in with the plugin.
+
+In the tab, the host adds an omnibox above the scene. Typing filters notes by
+title or path and shows clickable results; `Enter` opens the first result.
+The today card runs the built-in **Daily notes: open today** command instead
+of duplicating note creation. The dashboard also has a `Refresh` hit, recent
+notes, open tasks and a compact fenced-block mode for daily or home notes.
 
 ````markdown
 ```today
@@ -39,15 +46,16 @@ Lines starting with `//` or `#` are comments.
 
 ## Data and interaction
 
-- Uses API v11: `ctx.today` (`YYYY-MM-DD`), `ctx.hour`, `ctx.notes` with
-  `modified_ms`, and `ctx.tasks` (requires `vault_read`).
-- Clicking today's note or a recent note emits `open:<path>`; clicking an open
-  task emits `task:<path>|<line>` and toggles the source line through the
-  host's undoable task edit.
-- If the daily note has not been created yet, the panel suggests using the
-  existing **Daily notes: open today** command.
-- Renders with neutral `Scene` tokens (`text`, `text-muted`, `surface`) so it
-  follows light/dark/night and vault themes.
+- Uses API v15: `ctx.today` (`YYYY-MM-DD`), `ctx.hour`, `ctx.query` in tab
+  mode, `ctx.notes` with `modified_ms`, and `ctx.tasks` (requires
+  `vault_read`).
+- The tab emits `open:<path>` for recent notes and search results,
+  `task:<path>|<line>` for undoable task toggles, `command:daily.open` for
+  today's note card, and `refresh` to redraw the scene.
+- The fenced block keeps `open:` hits and suggests the existing
+  **Daily notes: open today** command when today's note is missing.
+- Renders with neutral `Scene` tokens (`text`, `text-muted`, `surface`,
+  `link`) so it follows light/dark/night and vault themes.
 
 ## Permissions
 
@@ -59,7 +67,7 @@ open Markdown tasks.
 Install from the official Milly catalog (Settings -> Plugins) or copy this
 folder to `<vault>/.milly/plugins/today.panel/`.
 
-Requires Milly API v11 or newer (`api_version = 11`).
+Requires Milly API v15 or newer (`api_version = 15`).
 
 ## License
 
