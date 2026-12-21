@@ -68,6 +68,17 @@ class PackTests(unittest.TestCase):
                 with zipfile.ZipFile(io.BytesIO(data)) as archive:
                     self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
+    def test_chart_fence_is_a_valid_portable_pack(self) -> None:
+        import io
+        import zipfile
+
+        folder = common.PLUGINS_DIR / "chart.fence"
+        self.assertEqual(validate.validate_plugin(folder), [])
+        name, data = pack.build_pack(folder)
+        self.assertEqual(name, "chart.fence-0.1.0.millypack")
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
+
 
 class ValidateTests(unittest.TestCase):
     def setUp(self) -> None:

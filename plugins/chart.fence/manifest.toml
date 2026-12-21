@@ -1,0 +1,9 @@
+id = "chart.fence"
+name = "Chart blocks"
+version = "0.1.0"
+api_version = 8
+entry = "main.lua"
+description = "Render bar, line and pie charts from CSV, JSON or simple YAML data in fenced chart blocks."
+author = "Milly community"
+repo = "https://github.com/32odin/milly-extras"
+homepage = "https://github.com/32odin/milly-extras/tree/main/plugins/chart.fence"
