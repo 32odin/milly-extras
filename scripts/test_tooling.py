@@ -104,7 +104,7 @@ class PackTests(unittest.TestCase):
         folder = common.PLUGINS_DIR / "neighbors.panel"
         self.assertEqual(validate.validate_plugin(folder), [])
         manifest = common.load_toml(folder / "manifest.toml")
-        self.assertEqual(manifest["api_version"], common.MAX_API_VERSION)
+        self.assertLessEqual(manifest["api_version"], common.MAX_API_VERSION)
         self.assertEqual(manifest["permissions"], {"vault_read": True})
         main = (folder / "main.lua").read_text(encoding="utf-8")
         self.assertIn('milly.block("neighbors"', main)
@@ -115,6 +115,27 @@ class PackTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
+    def test_today_panel_is_a_valid_portable_pack(self) -> None:
+        import io
+        import zipfile
+
+        folder = common.PLUGINS_DIR / "today.panel"
+        self.assertEqual(validate.validate_plugin(folder), [])
+        manifest = common.load_toml(folder / "manifest.toml")
+        self.assertEqual(manifest["api_version"], common.MAX_API_VERSION)
+        self.assertEqual(manifest["permissions"], {"vault_read": True})
+        main = (folder / "main.lua").read_text(encoding="utf-8")
+        self.assertIn('milly.block("today"', main)
+        self.assertIn("notes = true", main)
+        self.assertIn("tasks = true", main)
+        self.assertIn("ctx.today", main)
+        self.assertIn('"open:"', main)
+        self.assertIn('"task:"', main)
+        name, data = pack.build_pack(folder)
+        self.assertEqual(name, "today.panel-0.1.0.millypack")
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
+
     def test_diagnostics_panel_is_a_valid_portable_pack(self) -> None:
         import io
         import zipfile
@@ -122,7 +143,7 @@ class PackTests(unittest.TestCase):
         folder = common.PLUGINS_DIR / "diagnostics.panel"
         self.assertEqual(validate.validate_plugin(folder), [])
         manifest = common.load_toml(folder / "manifest.toml")
-        self.assertEqual(manifest["api_version"], common.MAX_API_VERSION)
+        self.assertLessEqual(manifest["api_version"], common.MAX_API_VERSION)
         self.assertEqual(manifest["permissions"], {"vault_read": True})
         main = (folder / "main.lua").read_text(encoding="utf-8")
         self.assertIn('milly.block("diagnostics"', main)

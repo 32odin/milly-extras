@@ -1,0 +1,12 @@
+id = "today.panel"
+name = "Today panel"
+version = "0.1.0"
+api_version = 11
+entry = "main.lua"
+description = "Render a Today dashboard with a greeting, today's note, recent files and open tasks."
+author = "Milly community"
+repo = "https://github.com/32odin/milly-extras"
+homepage = "https://github.com/32odin/milly-extras/tree/main/plugins/today.panel"
+
+[permissions]
+vault_read = true
