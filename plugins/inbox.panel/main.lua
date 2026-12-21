@@ -97,8 +97,23 @@ local function parse_block(body)
     limit = 12,
     sort = "date",
     hints = true,
+    tags = {},
+    folders = {},
+    archive = "Archive",
+    undo = true,
+    capture = true,
   }
   local terms = {}
+  local function list(value)
+    local out = {}
+    for item in tostring(value):gmatch("[^,]+") do
+      local text = trim(item)
+      if text ~= "" then
+        out[#out + 1] = text
+      end
+    end
+    return out
+  end
   for _, raw in ipairs(split_lines(body)) do
     local text = trim(raw)
     if text ~= "" and not text:match("^//") and not text:match("^#") then
@@ -133,6 +148,20 @@ local function parse_block(body)
             end
           elseif key == "hints" then
             options.hints = parse_bool(value, true)
+          elseif key == "tags" then
+            options.tags = list(value)
+          elseif key == "folders" then
+            options.folders = list(value)
+          elseif key == "archive" then
+            if value == "" or string.lower(value) == "off" or string.lower(value) == "none" then
+              options.archive = ""
+            else
+              options.archive = value
+            end
+          elseif key == "undo" then
+            options.undo = parse_bool(value, true)
+          elseif key == "capture" then
+            options.capture = parse_bool(value, true)
           end
         end
       else
@@ -406,6 +435,38 @@ local function render(ctx)
   )
   y = y + (base + 2) * 1.55
 
+  local toolbar_x = 8
+  if options.capture then
+    local label = "+ New capture"
+    add_text(page, label, toolbar_x, y, small, "accent")
+    local width = est_width(label, small) + 12
+    page.hits[#page.hits + 1] = {
+      id = "new:" .. options.folder,
+      x = toolbar_x - 4,
+      y = y - 4,
+      w = width,
+      h = small + 12,
+    }
+    toolbar_x = toolbar_x + width + 4
+  end
+  if options.undo then
+    local label = "Undo"
+    local width = est_width(label, small) + 12
+    if toolbar_x + width <= page.width - 8 then
+      add_text(page, label, toolbar_x, y, small, "text-muted")
+      page.hits[#page.hits + 1] = {
+        id = "undo:inbox",
+        x = toolbar_x - 4,
+        y = y - 4,
+        w = width,
+        h = small + 12,
+      }
+    end
+  end
+  if options.capture or options.undo then
+    y = y + small + 14
+  end
+
   local notes = ctx.notes or {}
   local tasks_by_path = {}
   for _, task in ipairs(ctx.tasks or {}) do
@@ -513,8 +574,8 @@ local function render(ctx)
     return finish(page)
   end
 
-  local row_h = options.hints and math.max(48, base * 3.4) or math.max(34, base * 2.5)
   local title_size = base + 1
+  local has_actions = #options.tags > 0 or #options.folders > 0 or options.archive ~= ""
   for _, note in ipairs(visible) do
     local title = fit_text(note.title or stem_of(note.path), max_chars(page, 8, title_size))
     add_text(page, title, 8, y + 1, title_size, "text")
@@ -564,6 +625,7 @@ local function render(ctx)
       small,
       "text-muted"
     )
+    local cursor_y = detail_y + small * 1.5
     if options.hints then
       local hints = hint_titles(note, notes, notes_by_title)
       local hint_text = #hints > 0 and ("Links: [[" .. table.concat(hints, "]], [[") .. "]]")
@@ -572,12 +634,47 @@ local function render(ctx)
         page,
         fit_text(hint_text, max_chars(page, 8, small)),
         8,
-        detail_y + small * 1.5,
+        cursor_y,
         small,
         "text-muted"
       )
+      cursor_y = cursor_y + small * 1.5
     end
 
+    if has_actions and note.path then
+      local action_y = cursor_y + 2
+      local action_x = 8
+      local function action_chip(label, id, color)
+        local text = fit_text(label, 18)
+        if action_x + est_width(text, small) + 16 > page.width - 8 then
+          return
+        end
+        local width = est_width(text, small) + 10
+        add_chip(page, text, action_x, action_y, small, color)
+        page.hits[#page.hits + 1] = {
+          id = id,
+          x = action_x - 2,
+          y = action_y - 2,
+          w = width + 4,
+          h = small + 10,
+        }
+        action_x = action_x + width + 4
+      end
+      for _, tag in ipairs(options.tags) do
+        action_chip("+" .. tag, "tag:" .. note.path .. "|" .. tag, "accent")
+      end
+      for _, folder in ipairs(options.folders) do
+        action_chip("Move: " .. folder, "move:" .. note.path .. "|" .. folder, "text")
+      end
+      if options.archive ~= "" then
+        action_chip("Archive", "move:" .. note.path .. "|" .. options.archive, "accent")
+      end
+      cursor_y = action_y + small + 10
+    else
+      cursor_y = cursor_y + 4
+    end
+
+    local row_h = math.max(34, cursor_y - y)
     if note.path then
       page.hits[#page.hits + 1] = {
         id = "open:" .. note.path,

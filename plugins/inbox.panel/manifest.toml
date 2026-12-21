@@ -1,9 +1,9 @@
 id = "inbox.panel"
 name = "Inbox panel"
-version = "0.1.0"
-api_version = 11
+version = "0.2.0"
+api_version = 12
 entry = "main.lua"
-description = "List Inbox notes by date with tags, open tasks and link hints from indexed metadata."
+description = "Triage Inbox notes: list by date with tags, tasks, link hints, capture, tag, move, archive and undo actions."
 author = "Milly community"
 repo = "https://github.com/32odin/milly-extras"
 homepage = "https://github.com/32odin/milly-extras/tree/main/plugins/inbox.panel"
