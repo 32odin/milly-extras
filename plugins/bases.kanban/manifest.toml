@@ -1,0 +1,12 @@
+id = "bases.kanban"
+name = "Bases: Kanban"
+version = "0.1.0"
+api_version = 8
+entry = "main.lua"
+description = "Render a Bases view as a kanban board grouped by a property."
+author = "Milly community"
+repo = "https://github.com/32odin/milly-extras"
+homepage = "https://github.com/32odin/milly-extras/tree/main/plugins/bases.kanban"
+
+[permissions]
+vault_read = true

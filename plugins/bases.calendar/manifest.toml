@@ -1,0 +1,12 @@
+id = "bases.calendar"
+name = "Bases: Calendar"
+version = "0.1.0"
+api_version = 8
+entry = "main.lua"
+description = "Render a Bases view as month calendars from an ISO date property."
+author = "Milly community"
+repo = "https://github.com/32odin/milly-extras"
+homepage = "https://github.com/32odin/milly-extras/tree/main/plugins/bases.calendar"
+
+[permissions]
+vault_read = true

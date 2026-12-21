@@ -42,6 +42,32 @@ class PackTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
+    def test_bases_view_packs_are_valid_portable_packs(self) -> None:
+        import io
+        import zipfile
+
+        for plugin_id, kind in (
+            ("bases.cards", "cards"),
+            ("bases.kanban", "kanban"),
+            ("bases.calendar", "calendar"),
+        ):
+            with self.subTest(plugin=plugin_id):
+                folder = common.PLUGINS_DIR / plugin_id
+                self.assertEqual(validate.validate_plugin(folder), [])
+                manifest = common.load_toml(folder / "manifest.toml")
+                self.assertEqual(manifest["api_version"], common.MAX_API_VERSION)
+                self.assertEqual(manifest["permissions"], {"vault_read": True})
+                readme = (folder / "README.md").read_text(encoding="utf-8")
+                self.assertIn("requires:", readme)
+                self.assertIn(plugin_id, readme)
+                main = (folder / "main.lua").read_text(encoding="utf-8")
+                self.assertIn(f'milly.base_view("{kind}", render)', main)
+                self.assertIn("scene", main)
+                name, data = pack.build_pack(folder)
+                self.assertEqual(name, f"{plugin_id}-0.1.0.millypack")
+                with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                    self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
+
 
 class ValidateTests(unittest.TestCase):
     def setUp(self) -> None:
