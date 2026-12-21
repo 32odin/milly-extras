@@ -1,0 +1,12 @@
+id = "diagnostics.panel"
+name = "Diagnostics panel"
+version = "0.1.0"
+api_version = 10
+entry = "main.lua"
+description = "Find duplicate note names in the vault and open the matching notes from a fenced diagnostics block."
+author = "Milly community"
+repo = "https://github.com/32odin/milly-extras"
+homepage = "https://github.com/32odin/milly-extras/tree/main/plugins/diagnostics.panel"
+
+[permissions]
+vault_read = true

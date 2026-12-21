@@ -1,0 +1,6 @@
+[appearance]
+theme = "light"
+accent = "#8a6a4f"
+
+[plugins]
+enabled = ["milly.core", "milly.daily-notes", "milly.mermaid", "milly.math"]

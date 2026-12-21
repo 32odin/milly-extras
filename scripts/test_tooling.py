@@ -115,6 +115,39 @@ class PackTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
+    def test_diagnostics_panel_is_a_valid_portable_pack(self) -> None:
+        import io
+        import zipfile
+
+        folder = common.PLUGINS_DIR / "diagnostics.panel"
+        self.assertEqual(validate.validate_plugin(folder), [])
+        manifest = common.load_toml(folder / "manifest.toml")
+        self.assertEqual(manifest["api_version"], common.MAX_API_VERSION)
+        self.assertEqual(manifest["permissions"], {"vault_read": True})
+        main = (folder / "main.lua").read_text(encoding="utf-8")
+        self.assertIn('milly.block("diagnostics"', main)
+        self.assertIn("notes = true", main)
+        self.assertIn('"open:"', main)
+        name, data = pack.build_pack(folder)
+        self.assertEqual(name, "diagnostics.panel-0.1.0.millypack")
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
+
+    def test_presets_are_valid_and_documented(self) -> None:
+        expected = {"focus", "research", "journal", "study", "project"}
+        folders = {
+            folder.name
+            for folder in common.PRESETS_DIR.iterdir()
+            if folder.is_dir() and not folder.name.startswith(".")
+        }
+        self.assertEqual(folders, expected)
+        for preset_id in sorted(folders):
+            folder = common.PRESETS_DIR / preset_id
+            self.assertEqual(validate.validate_preset_vault(folder / "vault.toml", preset_id), [])
+            readme = (folder / "README.md").read_text(encoding="utf-8")
+            self.assertTrue(readme.startswith("# "), preset_id)
+            self.assertIn("vault.toml", readme)
+
 
 class ValidateTests(unittest.TestCase):
     def setUp(self) -> None:
