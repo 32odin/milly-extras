@@ -148,9 +148,12 @@ class PackTests(unittest.TestCase):
         main = (folder / "main.lua").read_text(encoding="utf-8")
         self.assertIn('milly.block("diagnostics"', main)
         self.assertIn("notes = true", main)
+        self.assertIn('milly.block("wikilinks", render_links, { links = true })', main)
+        self.assertIn('milly.block("linkcheck", render_links, { links = true })', main)
+        self.assertIn("unresolved", main)
         self.assertIn('"open:"', main)
         name, data = pack.build_pack(folder)
-        self.assertEqual(name, "diagnostics.panel-0.1.0.millypack")
+        self.assertEqual(name, "diagnostics.panel-0.2.0.millypack")
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
