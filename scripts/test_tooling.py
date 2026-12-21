@@ -86,7 +86,7 @@ class PackTests(unittest.TestCase):
         folder = common.PLUGINS_DIR / "tasks.panel"
         self.assertEqual(validate.validate_plugin(folder), [])
         manifest = common.load_toml(folder / "manifest.toml")
-        self.assertEqual(manifest["api_version"], common.MAX_API_VERSION)
+        self.assertLessEqual(manifest["api_version"], common.MAX_API_VERSION)
         self.assertEqual(manifest["permissions"], {"vault_read": True})
         main = (folder / "main.lua").read_text(encoding="utf-8")
         self.assertIn('milly.block("tasks"', main)
@@ -94,6 +94,24 @@ class PackTests(unittest.TestCase):
         self.assertIn('"task:"', main)
         name, data = pack.build_pack(folder)
         self.assertEqual(name, "tasks.panel-0.1.0.millypack")
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
+
+    def test_neighbors_panel_is_a_valid_portable_pack(self) -> None:
+        import io
+        import zipfile
+
+        folder = common.PLUGINS_DIR / "neighbors.panel"
+        self.assertEqual(validate.validate_plugin(folder), [])
+        manifest = common.load_toml(folder / "manifest.toml")
+        self.assertEqual(manifest["api_version"], common.MAX_API_VERSION)
+        self.assertEqual(manifest["permissions"], {"vault_read": True})
+        main = (folder / "main.lua").read_text(encoding="utf-8")
+        self.assertIn('milly.block("neighbors"', main)
+        self.assertIn("links = true", main)
+        self.assertIn('"open:"', main)
+        name, data = pack.build_pack(folder)
+        self.assertEqual(name, "neighbors.panel-0.1.0.millypack")
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 

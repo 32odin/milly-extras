@@ -1,0 +1,542 @@
+-- Neighbors panel: render the active note's incoming and outgoing links as
+-- a compact, theme-aware card list. Rows with resolved targets open the note
+-- through an `open:<path>` scene hit; roles and source types are derived from
+-- frontmatter supplied in `ctx.notes`.
+
+local function trim(value)
+  if type(value) ~= "string" then
+    return ""
+  end
+  local text = value:gsub("^%s+", "")
+  text = text:gsub("%s+$", "")
+  return text
+end
+
+local function clamp(value, low, high)
+  if value < low then
+    return low
+  end
+  if value > high then
+    return high
+  end
+  return value
+end
+
+local function utf8_chars(value)
+  local chars = {}
+  local i = 1
+  local len = #value
+  while i <= len do
+    local byte = value:byte(i)
+    local step = 1
+    if byte >= 240 then
+      step = 4
+    elseif byte >= 224 then
+      step = 3
+    elseif byte >= 192 then
+      step = 2
+    end
+    chars[#chars + 1] = value:sub(i, i + step - 1)
+    i = i + step
+  end
+  return chars
+end
+
+local function utf8_len(value)
+  return #utf8_chars(value)
+end
+
+local function est_width(value, size)
+  return utf8_len(value) * size * 0.56
+end
+
+local function fit_text(value, max_chars)
+  local chars = utf8_chars(value)
+  if #chars <= max_chars then
+    return value
+  end
+  if max_chars <= 1 then
+    return ":"
+  end
+  local out = {}
+  for i = 1, max_chars - 1 do
+    out[i] = chars[i]
+  end
+  return table.concat(out) .. ":"
+end
+
+local function split_lines(body)
+  local lines = {}
+  local text = (body or "") .. "\n"
+  for line in text:gmatch("(.-)\n") do
+    lines[#lines + 1] = (line:gsub("\r$", ""))
+  end
+  return lines
+end
+
+local function path_stem(path)
+  local text = tostring(path or "")
+  text = text:gsub("\\", "/")
+  local name = text:match("([^/]+)$") or text
+  return (name:gsub("%.[Mm][Dd]$", ""))
+end
+
+local function normalize_ref(value)
+  local text = trim(tostring(value or ""))
+  text = text:gsub("^%[%[", "")
+  text = text:gsub("%]%]$", "")
+  text = text:match("^([^|]+)") or text
+  text = text:gsub("#.*$", "")
+  text = text:gsub("%.[Mm][Dd]$", "")
+  return string.lower(trim(text))
+end
+
+local function value_refs(value)
+  local refs = {}
+  if type(value) == "string" then
+    refs[#refs + 1] = normalize_ref(value)
+  elseif type(value) == "table" then
+    for _, item in ipairs(value) do
+      if type(item) == "string" then
+        refs[#refs + 1] = normalize_ref(item)
+      end
+    end
+  end
+  return refs
+end
+
+local function field(note, names)
+  if not note or type(note.fields) ~= "table" then
+    return nil
+  end
+  for key, value in pairs(note.fields) do
+    local lower = string.lower(tostring(key))
+    for _, name in ipairs(names) do
+      if lower == name then
+        return value
+      end
+    end
+  end
+  return nil
+end
+
+local function ref_matches(ref, note, path, title)
+  if ref == "" then
+    return false
+  end
+  local note_title = string.lower(trim((note and note.title) or title or path_stem(path)))
+  local note_path = string.lower(tostring(path or ""))
+  local note_noext = note_path:gsub("%.[Mm][Dd]$", "")
+  local stem = string.lower(path_stem(path))
+  return ref == note_title or ref == note_path or ref == note_noext or ref == stem
+end
+
+local function note_has_ref(note, names, target_note, target_path, target_title)
+  for _, ref in ipairs(value_refs(field(note, names))) do
+    if ref_matches(ref, target_note, target_path, target_title) then
+      return true
+    end
+  end
+  return false
+end
+
+local PARENTS = { "parent", "parents", "up" }
+local CHILDREN = { "child", "children", "down" }
+
+local function role_for(item, current_note, current_path, current_title)
+  local neighbor = item.neighbor
+  local path = item.path
+  local title = item.title
+  if note_has_ref(current_note, PARENTS, neighbor, path, title) then
+    return "parent"
+  end
+  if note_has_ref(current_note, CHILDREN, neighbor, path, title) then
+    return "child"
+  end
+  if note_has_ref(neighbor, PARENTS, current_note, current_path, current_title) then
+    return "child"
+  end
+  if note_has_ref(neighbor, CHILDREN, current_note, current_path, current_title) then
+    return "parent"
+  end
+  return "reference"
+end
+
+local function source_type(note)
+  local value = field(note, { "type", "kind" })
+  if type(value) == "string" and trim(value) ~= "" then
+    return trim(value)
+  end
+  if type(value) == "table" and type(value[1]) == "string" and trim(value[1]) ~= "" then
+    return trim(value[1])
+  end
+  return "note"
+end
+
+local function parse_bool(value, default)
+  local text = trim(value):lower()
+  if text == "" then
+    return default
+  end
+  if text == "true" or text == "yes" or text == "1" or text == "on" then
+    return true
+  end
+  if text == "false" or text == "no" or text == "0" or text == "off" then
+    return false
+  end
+  return default
+end
+
+local function parse_block(body)
+  local options = {
+    title = nil,
+    direction = "all",
+    role = "all",
+    search = "",
+    limit = 20,
+    sort = "title",
+    show_kind = true,
+    invalid = nil,
+  }
+  local terms = {}
+  for _, raw in ipairs(split_lines(body)) do
+    local text = trim(raw)
+    if text ~= "" and not text:match("^//") and not text:match("^#") then
+      if text:sub(1, 1) == "@" then
+        local key, value = text:match("^@([%w_-]+)%s*(.*)$")
+        if key then
+          key = key:lower()
+          value = trim(value)
+          if key == "title" then
+            options.title = value ~= "" and value or nil
+          elseif key == "direction" or key == "filter" then
+            local direction = value:lower()
+            if direction == "incoming" or direction == "in" then
+              options.direction = "incoming"
+            elseif direction == "outgoing" or direction == "out" then
+              options.direction = "outgoing"
+            elseif direction == "all" then
+              options.direction = "all"
+            else
+              options.invalid = "Unknown @direction `" .. value .. "`. Use all, incoming or outgoing."
+            end
+          elseif key == "role" then
+            local role = value:lower()
+            if role == "parent" or role == "child" or role == "reference" or role == "all" then
+              options.role = role
+            else
+              options.invalid = "Unknown @role `" .. value .. "`. Use parent, child, reference or all."
+            end
+          elseif key == "search" or key == "query" then
+            options.search = value
+          elseif key == "limit" then
+            local number = tonumber(value)
+            if number then
+              options.limit = clamp(math.floor(number), 1, 30)
+            end
+          elseif key == "sort" or key == "order" then
+            local sort = value:lower()
+            if sort == "title" or sort == "role" or sort == "direction" or sort == "degree" then
+              options.sort = sort
+            end
+          elseif key == "kind" or key == "type" then
+            options.show_kind = parse_bool(value, true)
+          end
+        end
+      else
+        terms[#terms + 1] = text
+      end
+    end
+  end
+  if #terms > 0 then
+    options.search = trim(options.search .. " " .. table.concat(terms, " "))
+  end
+  return options
+end
+
+local function add_text(page, value, x, y, size, color)
+  if value == nil or value == "" then
+    return
+  end
+  size = size or page.base
+  page.items[#page.items + 1] = {
+    text = tostring(value),
+    x = x,
+    y = y,
+    size = size,
+    color = color or "text",
+  }
+  page.max_x = math.max(page.max_x, x + est_width(tostring(value), size))
+end
+
+local function add_rect(page, x, y, w, h, radius, fill, stroke, stroke_width)
+  local rect = { x = x, y = y, w = w, h = h }
+  if radius then
+    rect.radius = radius
+  end
+  if fill then
+    rect.fill = fill
+  end
+  if stroke then
+    rect.stroke = stroke
+    rect.stroke_width = stroke_width or 1
+  end
+  page.items[#page.items + 1] = { rect = rect }
+  page.max_x = math.max(page.max_x, x + w)
+end
+
+local function add_chip(page, label, x, y, size, color)
+  local text = tostring(label or "")
+  if text == "" then
+    return x
+  end
+  local width = est_width(text, size) + 10
+  local height = size + 6
+  add_rect(page, x, y, width, height, 4, "surface", "text-muted", 1)
+  add_text(page, text, x + 5, y + 3, size, color or "text-muted")
+  return x + width + 5
+end
+
+local function new_page(ctx)
+  local base = clamp(tonumber(ctx.font_size) or 14, 10, 18)
+  local available = tonumber(ctx.width) or 480
+  return {
+    items = {},
+    hits = {},
+    base = base,
+    width = clamp(available, 280, 720),
+    max_x = 0,
+  }
+end
+
+local function max_chars(page, x, size)
+  local width = math.max(page.width - x - 8, size * 2)
+  return math.max(2, math.floor(width / (size * 0.58)))
+end
+
+local function add_hint(page, y, message)
+  add_text(
+    page,
+    fit_text(message, max_chars(page, 8, page.base)),
+    8,
+    y,
+    math.max(10, page.base - 2),
+    "text-muted"
+  )
+  return y + math.max(14, page.base * 1.4)
+end
+
+local function finish(page)
+  local scene = page.items
+  scene.hits = page.hits
+  return { scene = scene }
+end
+
+local function render(ctx)
+  local options = parse_block(ctx.body)
+  local page = new_page(ctx)
+  local base = page.base
+  local y = 8
+
+  local current_path = ctx.document_path
+  local notes_by_path = {}
+  for _, note in ipairs(ctx.notes or {}) do
+    if note.path then
+      notes_by_path[note.path] = note
+    end
+  end
+  local current_note = current_path and notes_by_path[current_path] or nil
+  local current_title = (current_note and current_note.title)
+    or (current_path and path_stem(current_path))
+    or "this note"
+
+  local heading = options.title or ("Neighbors of " .. current_title)
+  add_text(
+    page,
+    fit_text(heading, max_chars(page, 8, base + 2)),
+    8,
+    y,
+    base + 2,
+    "text"
+  )
+  y = y + (base + 2) * 1.55
+
+  if options.invalid then
+    y = add_hint(page, y, options.invalid)
+    return finish(page)
+  end
+
+  local links = ctx.links or {}
+  if not current_path then
+    y = add_hint(page, y, "Open a saved Markdown note to see its neighborhood.")
+    return finish(page)
+  end
+  if #links == 0 then
+    y = add_hint(page, y, "No incoming or outgoing links around this note yet.")
+    return finish(page)
+  end
+
+  local all = {}
+  local index = {}
+  for _, link in ipairs(links) do
+    local direction = link.direction == "incoming" and "incoming" or "outgoing"
+    local path = link.path
+    local target = link.target or ""
+    local key = direction .. "|" .. (path or ("?" .. target .. "|" .. (link.title or "")))
+    local item = index[key]
+    if not item then
+      local neighbor = path and notes_by_path[path] or nil
+      item = {
+        direction = direction,
+        path = path,
+        target = target,
+        neighbor = neighbor,
+        title = link.title or (neighbor and neighbor.title) or path_stem(path) or target,
+        count = 0,
+      }
+      item.role = role_for(item, current_note, current_path, current_title)
+      item.kind = source_type(neighbor)
+      item.search = string.lower(
+        table.concat(
+          { item.title, item.path or "", item.target, item.kind, item.role },
+          " "
+        )
+      )
+      index[key] = item
+      all[#all + 1] = item
+    end
+    item.count = item.count + 1
+  end
+
+  local incoming = 0
+  local outgoing = 0
+  local visible = {}
+  local needle = string.lower(options.search)
+  for _, item in ipairs(all) do
+    if item.direction == "incoming" then
+      incoming = incoming + 1
+    else
+      outgoing = outgoing + 1
+    end
+    local direction_ok = options.direction == "all" or item.direction == options.direction
+    local role_ok = options.role == "all" or item.role == options.role
+    local search_ok = needle == "" or item.search:find(needle, 1, true) ~= nil
+    if direction_ok and role_ok and search_ok then
+      visible[#visible + 1] = item
+    end
+  end
+
+  table.sort(visible, function(a, b)
+    if options.sort == "role" and a.role ~= b.role then
+      return a.role < b.role
+    end
+    if options.sort == "direction" and a.direction ~= b.direction then
+      return a.direction < b.direction
+    end
+    if options.sort == "degree" and a.count ~= b.count then
+      return a.count > b.count
+    end
+    local left = string.lower(a.title)
+    local right = string.lower(b.title)
+    if left ~= right then
+      return left < right
+    end
+    if a.direction ~= b.direction then
+      return a.direction < b.direction
+    end
+    return (a.path or "") < (b.path or "")
+  end)
+
+  local matched = #visible
+  if matched > options.limit then
+    local limited = {}
+    for position = 1, options.limit do
+      limited[position] = visible[position]
+    end
+    visible = limited
+  end
+
+  local summary = "Showing "
+    .. #visible
+    .. " of "
+    .. #all
+    .. " · "
+    .. incoming
+    .. " incoming · "
+    .. outgoing
+    .. " outgoing"
+  add_text(
+    page,
+    fit_text(summary, max_chars(page, 8, math.max(10, base - 2))),
+    8,
+    y,
+    math.max(10, base - 2),
+    "text-muted"
+  )
+  y = y + math.max(16, base * 1.55)
+
+  if #visible == 0 then
+    y = add_hint(page, y, "No neighbors match this filter.")
+    return finish(page)
+  end
+
+  local row_h = math.max(34, base * 2.55)
+  local small = math.max(9, base - 3)
+  local title_chars = max_chars(page, 8, base)
+  local current_direction = nil
+  for _, item in ipairs(visible) do
+    if item.direction ~= current_direction then
+      if current_direction ~= nil then
+        y = y + 4
+      end
+      local label = item.direction == "incoming" and "Incoming" or "Outgoing"
+      add_text(page, label, 8, y, math.max(10, base - 1), "text-muted")
+      y = y + math.max(14, base * 1.35)
+      current_direction = item.direction
+    end
+
+    local title = fit_text(item.title or "", title_chars)
+    add_text(page, title, 8, y + 1, base, item.path and "text" or "text-muted")
+
+    local chip_x = 8
+    local chip_y = y + base * 1.42 + 1
+    if options.show_kind then
+      chip_x = add_chip(page, item.kind, chip_x, chip_y, small, "text-muted")
+    end
+    chip_x = add_chip(page, item.role, chip_x, chip_y, small, "accent")
+    if item.count > 1 then
+      chip_x = add_chip(page, "x" .. item.count, chip_x, chip_y, small, "text-muted")
+    end
+    if not item.path then
+      chip_x = add_chip(page, "unresolved", chip_x, chip_y, small, "text-muted")
+    end
+
+    local detail = item.path or item.target or ""
+    if detail ~= "" and chip_x < page.width - 40 then
+      add_text(
+        page,
+        fit_text(detail, max_chars(page, chip_x, small)),
+        chip_x,
+        chip_y + 2,
+        small,
+        "text-muted"
+      )
+    end
+
+    if item.path then
+      page.hits[#page.hits + 1] = {
+        id = "open:" .. item.path,
+        x = 4,
+        y = y,
+        w = math.max(page.width - 8, 40),
+        h = row_h,
+      }
+    end
+    y = y + row_h
+  end
+
+  return finish(page)
+end
+
+milly.block("neighbors", render, { links = true, notes = true })
+milly.block("neighborhood", render, { links = true, notes = true })
