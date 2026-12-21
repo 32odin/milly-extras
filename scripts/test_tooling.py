@@ -182,6 +182,27 @@ class PackTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
+    def test_fsrs_panel_is_a_valid_portable_pack(self) -> None:
+        import io
+        import zipfile
+
+        folder = common.PLUGINS_DIR / "fsrs.panel"
+        self.assertEqual(validate.validate_plugin(folder), [])
+        manifest = common.load_toml(folder / "manifest.toml")
+        self.assertEqual(manifest["api_version"], common.MAX_API_VERSION)
+        self.assertEqual(manifest["permissions"], {"vault_read": True})
+        main = (folder / "main.lua").read_text(encoding="utf-8")
+        self.assertIn('milly.block("fsrs"', main)
+        self.assertIn('milly.block("cards"', main)
+        self.assertIn("notes = true", main)
+        self.assertIn('"review:"', main)
+        self.assertIn('"undo:fsrs"', main)
+        self.assertIn('"open:"', main)
+        name, data = pack.build_pack(folder)
+        self.assertEqual(name, "fsrs.panel-0.1.0.millypack")
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
+
     def test_browser_capture_extension_is_valid(self) -> None:
         folder = common.ROOT / "browser-extension"
         self.assertEqual(validate.validate_browser_extension(common.ROOT), [])
