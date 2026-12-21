@@ -1,0 +1,12 @@
+id = "tasks.panel"
+name = "Task panel"
+version = "0.1.0"
+api_version = 9
+entry = "main.lua"
+description = "Render Markdown tasks from the vault as an interactive checklist panel in fenced task blocks."
+author = "Milly community"
+repo = "https://github.com/32odin/milly-extras"
+homepage = "https://github.com/32odin/milly-extras/tree/main/plugins/tasks.panel"
+
+[permissions]
+vault_read = true
