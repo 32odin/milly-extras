@@ -70,6 +70,7 @@ class PackTests(unittest.TestCase):
 
     def test_chart_fence_is_a_valid_portable_pack(self) -> None:
         import io
+        import re
         import zipfile
 
         folder = common.PLUGINS_DIR / "chart.fence"
@@ -78,6 +79,16 @@ class PackTests(unittest.TestCase):
         self.assertEqual(name, "chart.fence-0.1.0.millypack")
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
+        palette = (folder / "main.lua").read_text(encoding="utf-8").split("local PALETTE", 1)[1].split("}", 1)[0]
+        colors = re.findall(r"#[0-9a-fA-F]{6}", palette)
+        self.assertEqual(len(colors), 8)
+        for color in colors:
+            for background in ("#ffffff", "#0f131a"):
+                self.assertGreaterEqual(
+                    common.contrast_ratio(color, background) + 0.005,
+                    3.0,
+                    f"chart colour {color} on {background}",
+                )
 
     def test_tasks_panel_is_a_valid_portable_pack(self) -> None:
         import io

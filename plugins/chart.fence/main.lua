@@ -1,15 +1,18 @@
 -- Chart blocks: render ```chart fences as bar, line or pie charts with the
 -- neutral Scene API. Data may be CSV, JSON or simple YAML-like lines.
 
+-- Chart series colours are content colours (Brush::Color is the documented
+-- exception for charts), chosen to keep >= 3:1 contrast on both light editor
+-- backgrounds (#ffffff) and dark ones (#0f131a) while staying hue-distinct.
 local PALETTE = {
-  "#4f8cff",
-  "#3bb273",
-  "#f0a33a",
-  "#e05b5b",
-  "#9b6cff",
-  "#2fb6c4",
-  "#e57fbe",
-  "#7a8cff",
+  "#2563eb",
+  "#15803d",
+  "#b45309",
+  "#dc2626",
+  "#7c3aed",
+  "#0e7490",
+  "#be185d",
+  "#4d7c0f",
 }
 
 local function trim(value)

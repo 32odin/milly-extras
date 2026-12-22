@@ -2,7 +2,8 @@
 
 Renders fenced `chart` blocks as bar, line and pie charts using the neutral
 `Scene` API. Charts follow the active theme (light, dark, night and vault
-themes) and scale down to compact/phone widths.
+themes), keep a hue-distinct series palette with at least 3:1 contrast on both
+light and dark editor backgrounds, and scale down to compact/phone widths.
 
 ## Syntax
 
