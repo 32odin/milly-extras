@@ -1,6 +1,6 @@
 id = "chart.fence"
 name = "Chart blocks"
-version = "0.1.0"
+version = "0.1.1"
 api_version = 8
 entry = "main.lua"
 description = "Render bar, line and pie charts from CSV, JSON or simple YAML data in fenced chart blocks."

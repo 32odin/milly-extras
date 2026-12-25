@@ -1,6 +1,6 @@
 id = "inbox.panel"
 name = "Inbox panel"
-version = "0.2.0"
+version = "0.2.1"
 api_version = 12
 entry = "main.lua"
 description = "Triage Inbox notes: list by date with tags, tasks, link hints, capture, tag, move, archive and undo actions."

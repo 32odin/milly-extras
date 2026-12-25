@@ -1,6 +1,6 @@
 id = "fsrs.panel"
 name = "FSRS cards"
-version = "0.1.0"
+version = "0.1.1"
 api_version = 13
 entry = "main.lua"
 description = "Review Markdown flashcard notes with an FSRS scheduler, daily limits and stats."

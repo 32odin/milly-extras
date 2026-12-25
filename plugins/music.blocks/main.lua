@@ -2,35 +2,10 @@
 -- Everything is drawn with the neutral Scene API and theme tokens, so blocks
 -- follow light/dark/night themes and scale down to compact/phone widths.
 
-local function trim(value)
-  if type(value) ~= "string" then
-    return ""
-  end
-  local s = value:gsub("^%s+", "")
-  s = s:gsub("%s+$", "")
-  return s
-end
-
-local function clamp(value, low, high)
-  if value < low then
-    return low
-  end
-  if value > high then
-    return high
-  end
-  return value
-end
-
-local function utf8_len(value)
-  local count = 0
-  for i = 1, #value do
-    local byte = value:byte(i)
-    if byte < 128 or byte >= 192 then
-      count = count + 1
-    end
-  end
-  return count
-end
+-- BEGIN SHARED STDLIB (generated from scripts/stdlib.lua by scripts/sync_stdlib.py; do not edit)
+-- Shared helper library for milly-extras Lua packs.
+-- Generated into each plugin main.lua by scripts/sync_stdlib.py; edit here only.
+-- Keep this file self-contained and dependency-free: Milly disables require.
 
 local function utf8_chars(value)
   local chars = {}
@@ -52,8 +27,72 @@ local function utf8_chars(value)
   return chars
 end
 
-local function est_width(value, size)
-  return utf8_len(value) * size * 0.62
+local function utf8_len(value)
+  local count = 0
+  for i = 1, #value do
+    local byte = value:byte(i)
+    if byte < 128 or byte >= 192 then
+      count = count + 1
+    end
+  end
+  return count
+end
+
+local function trim(value)
+  if type(value) ~= "string" then
+    return ""
+  end
+  local text = value:gsub("^%s+", "")
+  return (text:gsub("%s+$", ""))
+end
+
+local function clamp(value, low, high)
+  if value < low then
+    return low
+  end
+  if value > high then
+    return high
+  end
+  return value
+end
+
+-- Average glyph width in ems. Cards/panels use 0.56; chart uses 0.58 and
+-- music blocks 0.62 to match their layout grids, so callers may override it.
+local function est_width(value, size, factor)
+  return utf8_len(value) * size * (factor or 0.56)
+end
+
+local function fit_text(value, max_chars)
+  value = tostring(value or "")
+  local chars = utf8_chars(value)
+  if #chars <= max_chars then
+    return value
+  end
+  if max_chars <= 1 then
+    return "…"
+  end
+  local out = {}
+  for i = 1, max_chars - 1 do
+    out[i] = chars[i]
+  end
+  return table.concat(out) .. "…"
+end
+
+local function fit_text_width(value, size, max_width, factor)
+  value = tostring(value or "")
+  local unit = factor or 0.56
+  if est_width(value, size, unit) <= max_width then
+    return value
+  end
+  local chars = utf8_chars(value)
+  local limit = math.max(1, math.floor(max_width / (size * unit)))
+  if #chars <= limit then
+    return value
+  end
+  if limit <= 1 then
+    return "…"
+  end
+  return table.concat(chars, "", 1, limit - 1) .. "…"
 end
 
 local function split_lines(body)
@@ -64,6 +103,55 @@ local function split_lines(body)
   end
   return lines
 end
+
+local function page_target(target)
+  if type(target) == "table" and target.items then
+    return target.items, target
+  end
+  return target, nil
+end
+
+local function add_text(target, value, x, y, size, color)
+  if value == nil or value == "" then
+    return
+  end
+  local items, page = page_target(target)
+  size = size or (page and page.base)
+  local text = tostring(value)
+  items[#items + 1] = {
+    text = text,
+    x = x,
+    y = y,
+    size = size,
+    color = color or "text",
+  }
+  if page and page.max_x then
+    local factor = page.text_factor or 0.56
+    page.max_x = math.max(page.max_x, x + est_width(text, size, factor))
+  end
+end
+
+local function add_rect(target, x, y, w, h, radius, fill, stroke, stroke_width)
+  local items, page = page_target(target)
+  local rect = { x = x, y = y, w = w, h = h }
+  if radius then
+    rect.radius = radius
+  end
+  if fill then
+    rect.fill = fill
+  end
+  if stroke then
+    rect.stroke = stroke
+    rect.stroke_width = stroke_width or 1
+  end
+  items[#items + 1] = { rect = rect }
+  if page and page.max_x then
+    page.max_x = math.max(page.max_x, x + w)
+  end
+end
+-- END SHARED STDLIB
+
+local WIDTH_FACTOR = 0.62
 
 local function new_page(ctx)
   local base = tonumber(ctx.font_size) or 14
@@ -78,21 +166,7 @@ local function new_page(ctx)
     width = width - 8,
     y = 4,
     max_x = width,
-  }
-end
-
-local function add_text(page, value, x, y, size, color)
-  if value == nil or value == "" then
-    return
-  end
-  size = size or page.base
-  page.max_x = math.max(page.max_x, x + est_width(value, size))
-  page.items[#page.items + 1] = {
-    text = value,
-    x = x,
-    y = y,
-    size = size,
-    color = color or "text",
+    text_factor = WIDTH_FACTOR,
   }
 end
 
@@ -108,22 +182,6 @@ local function add_line(page, x1, y1, x2, y2, color, width)
       width = width or 1,
     },
   }
-end
-
-local function add_rect(page, x, y, w, h, radius, fill, stroke, stroke_width)
-  page.max_x = math.max(page.max_x, x + w)
-  local rect = { x = x, y = y, w = w, h = h }
-  if radius then
-    rect.radius = radius
-  end
-  if fill then
-    rect.fill = fill
-  end
-  if stroke then
-    rect.stroke = stroke
-    rect.stroke_width = stroke_width or 1
-  end
-  page.items[#page.items + 1] = { rect = rect }
 end
 
 local function add_ellipse(page, cx, cy, rx, ry, fill, stroke, stroke_width, angle)
@@ -177,7 +235,7 @@ local function wrap_lines(value, size, max_width)
   local current = ""
   for word in value:gmatch("%S+") do
     local candidate = current == "" and word or (current .. " " .. word)
-    if current ~= "" and est_width(candidate, size) > max_width then
+    if current ~= "" and est_width(candidate, size, WIDTH_FACTOR) > max_width then
       result[#result + 1] = current
       current = word
     else
@@ -335,7 +393,7 @@ local function draw_chord(page, chord, x, y)
   add_text(page, chord.name, x, y, base, "accent")
   if base_fret > 1 then
     local label = "(" .. tostring(base_fret) .. "fr)"
-    add_text(page, label, x + est_width(chord.name, base) + 5, y + base * 0.2, math.max(8, base - 4), "text-muted")
+    add_text(page, label, x + est_width(chord.name, base, WIDTH_FACTOR) + 5, y + base * 0.2, math.max(8, base - 4), "text-muted")
   end
   local top = y + base * 2.15
   add_line(page, x, top, x + grid_w, top, "text", base_fret == 1 and 1.8 or 0.9)
@@ -368,9 +426,9 @@ end
 local function chord_box_width(chord, base)
   local dx = math.max(11, base * 0.85)
   local grid_w = (#chord.frets - 1) * dx
-  local label_w = est_width(chord.name, base)
+  local label_w = est_width(chord.name, base, WIDTH_FACTOR)
   if chord_window(chord.frets) > 1 then
-    label_w = label_w + 5 + est_width("(12fr)", math.max(8, base - 4))
+    label_w = label_w + 5 + est_width("(12fr)", math.max(8, base - 4), WIDTH_FACTOR)
   end
   return math.max(label_w + 6, grid_w + 34)
 end
@@ -537,7 +595,7 @@ local function render_tab(ctx)
       local string_y = top + (index - 1) * gap
       local label_size = math.max(9, base - 3)
       local label_y = string_y - label_size * 0.58
-      add_text(page, row.label, content_x - est_width(row.label, label_size) - 6, label_y, label_size, "text-muted")
+      add_text(page, row.label, content_x - est_width(row.label, label_size, WIDTH_FACTOR) - 6, label_y, label_size, "text-muted")
       add_line(page, content_x, string_y, content_x + content_w, string_y, "text-muted", 0.9)
     end
     for index, row in ipairs(staff) do
@@ -560,14 +618,14 @@ local function render_tab(ctx)
           local token_w = (last - column + 1) * cell
           add_rect(page, x + 1, string_y - base * 0.72, token_w - 2, base * 1.44, 2, "surface")
           local size = base * 0.95
-          add_text(page, token, x + (token_w - est_width(token, size)) / 2, string_y - size * 0.72, size, "text")
+          add_text(page, token, x + (token_w - est_width(token, size, WIDTH_FACTOR)) / 2, string_y - size * 0.72, size, "text")
           column = last + 1
         elseif char == "-" or char == " " then
           column = column + 1
         else
           add_rect(page, x + 1, string_y - base * 0.66, cell - 2, base * 1.32, 2, "surface")
           local size = base * 0.82
-          add_text(page, char, x + (cell - est_width(char, size)) / 2, string_y - size * 0.68, size, "text-muted")
+          add_text(page, char, x + (cell - est_width(char, size, WIDTH_FACTOR)) / 2, string_y - size * 0.68, size, "text-muted")
           column = column + 1
         end
       end
@@ -686,7 +744,7 @@ local function render_drums(ctx)
     local label_size = math.max(9, base - 2)
     local label_width = 0
     for _, row in ipairs(rows) do
-      label_width = math.max(label_width, est_width(row.label, label_size))
+      label_width = math.max(label_width, est_width(row.label, label_size, WIDTH_FACTOR))
     end
     label_width = label_width + 10
     local grid_x = page.left + label_width

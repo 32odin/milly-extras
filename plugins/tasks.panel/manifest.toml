@@ -1,6 +1,6 @@
 id = "tasks.panel"
 name = "Task panel"
-version = "0.1.0"
+version = "0.1.1"
 api_version = 9
 entry = "main.lua"
 description = "Render Markdown tasks from the vault as an interactive checklist panel in fenced task blocks."

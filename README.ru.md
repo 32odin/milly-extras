@@ -48,7 +48,7 @@ theme = "<name>"
 plugins/<id>/       исходники Lua-пака: manifest.toml, main.lua, assets/, README, LICENSE
 themes/<name>/      тема Milly: theme.toml, preview.png, README, LICENSE
 presets/<name>/     шаблон профиля vault: vault.toml, README
-scripts/            валидация, сборка, каталог, релиз и превью (Python 3, только stdlib)
+scripts/            валидация, сборка, каталог, релиз, превью и Lua-тесты (Python 3, только stdlib)
 site/               статический индекс Pages; catalog.json генерирует CI
 catalog.json        генерируется при публикации, руками не правится
 ```

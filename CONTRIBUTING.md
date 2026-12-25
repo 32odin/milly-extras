@@ -33,6 +33,11 @@ of Origin и лицензией репозитория AGPL-3.0-only (см. `LIC
 4. Lua-пак работает в песочнице Milly: без `os`/`io`/`require`, без сети и
    доступа к файловой системе; UI описывается декларативно (`milly.view`,
    `Scene`). См. `docs/LUA-PLUGINS.md` и `docs/PLUGIN-UI.md` в репозитории Milly.
+   Общие helper-функции (`utf8_chars`, `trim`, `fit_text`, `add_text` и др.)
+   живут в `scripts/stdlib.lua`; блок между маркерами
+   `-- BEGIN SHARED STDLIB` / `-- END SHARED STDLIB` в `main.lua` генерируется
+   командой `python3 scripts/sync_stdlib.py`. Не редактируйте этот блок вручную
+   и не копируйте helper-функции в плагин: `validate.py` проверяет синхронность.
 5. Лицензия плагина — AGPL-3.0-only или совместимая (MIT/Apache-2.0/BSD/CC0).
    Токены, ключи и приватные данные в PR не принимаются.
 
@@ -59,11 +64,16 @@ of Origin и лицензией репозитория AGPL-3.0-only (см. `LIC
 ## Локальная проверка
 
 ```bash
+python3 scripts/sync_stdlib.py --check
 python3 scripts/validate.py
 python3 -m unittest discover -s scripts -p "test_*.py" -v
 python3 scripts/pack.py --out dist
 python3 scripts/catalog.py build --dist dist --out dist/catalog.json
 ```
+
+Тесты Lua-плагинов запускаются из `unittest`, если установлен Lua 5.4
+(`lua5.4`, `lua54` или путь в переменной `LUA`); в CI его ставят workflows
+`validate.yml` и `publish.yml`.
 
 Публикация (после мержа) выполняется workflow `publish.yml`: сборка →
 подпись → GitHub Releases → `catalog.json` → GitHub Pages. Ключ подписи

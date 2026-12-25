@@ -1,6 +1,6 @@
 id = "today.panel"
 name = "Today panel"
-version = "0.2.0"
+version = "0.2.1"
 api_version = 15
 entry = "main.lua"
 description = "Open a Today tab with a greeting, omnibox, today's note card, recent files and open tasks."

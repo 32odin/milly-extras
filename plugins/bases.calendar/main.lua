@@ -2,34 +2,10 @@
 -- Parses the small YAML subset needed for view options and draws everything
 -- through the neutral Scene API with theme tokens.
 
-local function trim(value)
-  if type(value) ~= "string" then
-    return ""
-  end
-  local s = value:gsub("^%s+", "")
-  return (s:gsub("%s+$", ""))
-end
-
-local function clamp(value, low, high)
-  if value < low then
-    return low
-  end
-  if value > high then
-    return high
-  end
-  return value
-end
-
-local function utf8_len(value)
-  local count = 0
-  for i = 1, #value do
-    local byte = value:byte(i)
-    if byte < 128 or byte >= 192 then
-      count = count + 1
-    end
-  end
-  return count
-end
+-- BEGIN SHARED STDLIB (generated from scripts/stdlib.lua by scripts/sync_stdlib.py; do not edit)
+-- Shared helper library for milly-extras Lua packs.
+-- Generated into each plugin main.lua by scripts/sync_stdlib.py; edit here only.
+-- Keep this file self-contained and dependency-free: Milly disables require.
 
 local function utf8_chars(value)
   local chars = {}
@@ -51,17 +27,65 @@ local function utf8_chars(value)
   return chars
 end
 
-local function est_width(value, size)
-  return utf8_len(value) * size * 0.56
+local function utf8_len(value)
+  local count = 0
+  for i = 1, #value do
+    local byte = value:byte(i)
+    if byte < 128 or byte >= 192 then
+      count = count + 1
+    end
+  end
+  return count
 end
 
-local function fit_text(value, size, max_width)
+local function trim(value)
+  if type(value) ~= "string" then
+    return ""
+  end
+  local text = value:gsub("^%s+", "")
+  return (text:gsub("%s+$", ""))
+end
+
+local function clamp(value, low, high)
+  if value < low then
+    return low
+  end
+  if value > high then
+    return high
+  end
+  return value
+end
+
+-- Average glyph width in ems. Cards/panels use 0.56; chart uses 0.58 and
+-- music blocks 0.62 to match their layout grids, so callers may override it.
+local function est_width(value, size, factor)
+  return utf8_len(value) * size * (factor or 0.56)
+end
+
+local function fit_text(value, max_chars)
   value = tostring(value or "")
-  if est_width(value, size) <= max_width then
+  local chars = utf8_chars(value)
+  if #chars <= max_chars then
+    return value
+  end
+  if max_chars <= 1 then
+    return "…"
+  end
+  local out = {}
+  for i = 1, max_chars - 1 do
+    out[i] = chars[i]
+  end
+  return table.concat(out) .. "…"
+end
+
+local function fit_text_width(value, size, max_width, factor)
+  value = tostring(value or "")
+  local unit = factor or 0.56
+  if est_width(value, size, unit) <= max_width then
     return value
   end
   local chars = utf8_chars(value)
-  local limit = math.max(1, math.floor(max_width / (size * 0.56)))
+  local limit = math.max(1, math.floor(max_width / (size * unit)))
   if #chars <= limit then
     return value
   end
@@ -70,6 +94,62 @@ local function fit_text(value, size, max_width)
   end
   return table.concat(chars, "", 1, limit - 1) .. "…"
 end
+
+local function split_lines(body)
+  local lines = {}
+  local text = (body or "") .. "\n"
+  for line in text:gmatch("(.-)\n") do
+    lines[#lines + 1] = (line:gsub("\r$", ""))
+  end
+  return lines
+end
+
+local function page_target(target)
+  if type(target) == "table" and target.items then
+    return target.items, target
+  end
+  return target, nil
+end
+
+local function add_text(target, value, x, y, size, color)
+  if value == nil or value == "" then
+    return
+  end
+  local items, page = page_target(target)
+  size = size or (page and page.base)
+  local text = tostring(value)
+  items[#items + 1] = {
+    text = text,
+    x = x,
+    y = y,
+    size = size,
+    color = color or "text",
+  }
+  if page and page.max_x then
+    local factor = page.text_factor or 0.56
+    page.max_x = math.max(page.max_x, x + est_width(text, size, factor))
+  end
+end
+
+local function add_rect(target, x, y, w, h, radius, fill, stroke, stroke_width)
+  local items, page = page_target(target)
+  local rect = { x = x, y = y, w = w, h = h }
+  if radius then
+    rect.radius = radius
+  end
+  if fill then
+    rect.fill = fill
+  end
+  if stroke then
+    rect.stroke = stroke
+    rect.stroke_width = stroke_width or 1
+  end
+  items[#items + 1] = { rect = rect }
+  if page and page.max_x then
+    page.max_x = math.max(page.max_x, x + w)
+  end
+end
+-- END SHARED STDLIB
 
 local function wrap_lines(value, size, max_width, max_lines)
   value = tostring(value or ""):gsub("%s+", " ")
@@ -81,33 +161,24 @@ local function wrap_lines(value, size, max_width, max_lines)
   for word in value:gmatch("%S+") do
     local candidate = current == "" and word or (current .. " " .. word)
     if current ~= "" and est_width(candidate, size) > max_width then
-      result[#result + 1] = fit_text(current, size, max_width)
+      result[#result + 1] = fit_text_width(current, size, max_width)
       current = word
     else
       current = candidate
     end
   end
   if current ~= "" then
-    result[#result + 1] = fit_text(current, size, max_width)
+    result[#result + 1] = fit_text_width(current, size, max_width)
   end
   if max_lines and #result > max_lines then
     local cut = {}
     for i = 1, max_lines do
       cut[i] = result[i]
     end
-    cut[max_lines] = fit_text(result[max_lines] .. " …", size, max_width)
+    cut[max_lines] = fit_text_width(result[max_lines] .. " …", size, max_width)
     return cut
   end
   return result
-end
-
-local function split_lines(body)
-  local lines = {}
-  local text = (body or "") .. "\n"
-  for line in text:gmatch("(.-)\n") do
-    lines[#lines + 1] = (line:gsub("\r$", ""))
-  end
-  return lines
 end
 
 local function indent_of(line)
@@ -462,28 +533,6 @@ local function find_date_property(notes, wanted)
   return nil, false
 end
 
-local function add_text(scene, value, x, y, size, color)
-  if value == nil or value == "" then
-    return
-  end
-  scene[#scene + 1] = { text = tostring(value), x = x, y = y, size = size, color = color or "text" }
-end
-
-local function add_rect(scene, x, y, w, h, radius, fill, stroke, stroke_width)
-  local rect = { x = x, y = y, w = w, h = h }
-  if radius then
-    rect.radius = radius
-  end
-  if fill then
-    rect.fill = fill
-  end
-  if stroke then
-    rect.stroke = stroke
-    rect.stroke_width = stroke_width or 1
-  end
-  scene[#scene + 1] = { rect = rect }
-end
-
 local month_names = {
   "January",
   "February",
@@ -590,7 +639,7 @@ local function render(ctx)
     local panel_height = pad + header_height + weekday_height + grid_height + pad
     add_rect(scene, outer, y, panel_width, panel_height, 8, "surface", "text-muted", 0.8)
     local header = month_names[bucket.month] .. " " .. tostring(bucket.year) .. " (" .. bucket.count .. ")"
-    add_text(scene, fit_text(header, header_size, inner_width), outer + pad, y + pad, header_size, "accent")
+    add_text(scene, fit_text_width(header, header_size, inner_width), outer + pad, y + pad, header_size, "accent")
     local weekday_y = y + pad + header_height
     for column = 1, 7 do
       local label = weekday_names[column]
@@ -630,7 +679,7 @@ local function render(ctx)
           end
           add_text(
             scene,
-            fit_text(label, event_size, cell_width - 6),
+            fit_text_width(label, event_size, cell_width - 6),
             cell_x + 3,
             text_y,
             event_size,

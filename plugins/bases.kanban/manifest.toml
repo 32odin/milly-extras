@@ -1,6 +1,6 @@
 id = "bases.kanban"
 name = "Bases: Kanban"
-version = "0.1.0"
+version = "0.1.1"
 api_version = 8
 entry = "main.lua"
 description = "Render a Bases view as a kanban board grouped by a property."

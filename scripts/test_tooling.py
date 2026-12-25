@@ -11,6 +11,7 @@ from pathlib import Path
 import catalog
 import common
 import pack
+import sync_stdlib
 import validate
 
 
@@ -38,7 +39,7 @@ class PackTests(unittest.TestCase):
         folder = common.PLUGINS_DIR / "music.blocks"
         self.assertEqual(validate.validate_plugin(folder), [])
         name, data = pack.build_pack(folder)
-        self.assertEqual(name, "music.blocks-0.1.0.millypack")
+        self.assertEqual(name, "music.blocks-0.1.1.millypack")
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
@@ -64,7 +65,7 @@ class PackTests(unittest.TestCase):
                 self.assertIn(f'milly.base_view("{kind}", render)', main)
                 self.assertIn("scene", main)
                 name, data = pack.build_pack(folder)
-                self.assertEqual(name, f"{plugin_id}-0.1.0.millypack")
+                self.assertEqual(name, f"{plugin_id}-0.1.1.millypack")
                 with zipfile.ZipFile(io.BytesIO(data)) as archive:
                     self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
@@ -76,7 +77,7 @@ class PackTests(unittest.TestCase):
         folder = common.PLUGINS_DIR / "chart.fence"
         self.assertEqual(validate.validate_plugin(folder), [])
         name, data = pack.build_pack(folder)
-        self.assertEqual(name, "chart.fence-0.1.0.millypack")
+        self.assertEqual(name, "chart.fence-0.1.1.millypack")
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
         palette = (folder / "main.lua").read_text(encoding="utf-8").split("local PALETTE", 1)[1].split("}", 1)[0]
@@ -104,7 +105,7 @@ class PackTests(unittest.TestCase):
         self.assertIn("tasks = true", main)
         self.assertIn('"task:"', main)
         name, data = pack.build_pack(folder)
-        self.assertEqual(name, "tasks.panel-0.1.0.millypack")
+        self.assertEqual(name, "tasks.panel-0.1.1.millypack")
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
@@ -122,7 +123,7 @@ class PackTests(unittest.TestCase):
         self.assertIn("links = true", main)
         self.assertIn('"open:"', main)
         name, data = pack.build_pack(folder)
-        self.assertEqual(name, "neighbors.panel-0.1.0.millypack")
+        self.assertEqual(name, "neighbors.panel-0.1.1.millypack")
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
@@ -150,7 +151,7 @@ class PackTests(unittest.TestCase):
         self.assertIn('"command:daily.open"', main)
         self.assertIn('"refresh"', main)
         name, data = pack.build_pack(folder)
-        self.assertEqual(name, "today.panel-0.2.0.millypack")
+        self.assertEqual(name, "today.panel-0.2.1.millypack")
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
@@ -171,7 +172,7 @@ class PackTests(unittest.TestCase):
         self.assertIn("unresolved", main)
         self.assertIn('"open:"', main)
         name, data = pack.build_pack(folder)
-        self.assertEqual(name, "diagnostics.panel-0.2.0.millypack")
+        self.assertEqual(name, "diagnostics.panel-0.2.1.millypack")
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
@@ -196,7 +197,7 @@ class PackTests(unittest.TestCase):
         self.assertIn('"undo:inbox"', main)
         self.assertIn("milly://capture", main)
         name, data = pack.build_pack(folder)
-        self.assertEqual(name, "inbox.panel-0.2.0.millypack")
+        self.assertEqual(name, "inbox.panel-0.2.1.millypack")
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
@@ -217,7 +218,7 @@ class PackTests(unittest.TestCase):
         self.assertIn('"undo:fsrs"', main)
         self.assertIn('"open:"', main)
         name, data = pack.build_pack(folder)
-        self.assertEqual(name, "fsrs.panel-0.1.0.millypack")
+        self.assertEqual(name, "fsrs.panel-0.1.1.millypack")
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
@@ -249,6 +250,37 @@ class PackTests(unittest.TestCase):
             readme = (folder / "README.md").read_text(encoding="utf-8")
             self.assertTrue(readme.startswith("# "), preset_id)
             self.assertIn("vault.toml", readme)
+
+
+class StdlibTests(unittest.TestCase):
+    def test_plugin_stdlib_blocks_are_synced(self) -> None:
+        for folder in sorted(common.PLUGINS_DIR.iterdir()):
+            main = folder / "main.lua"
+            if not main.is_file():
+                continue
+            text = main.read_text(encoding="utf-8")
+            self.assertEqual(sync_stdlib.check_text(text), [], folder.name)
+            if folder.name != "callout.insert":
+                self.assertTrue(sync_stdlib.has_block(text), f"{folder.name} has no shared stdlib block")
+
+    def test_stale_blocks_and_duplicate_helpers_are_rejected(self) -> None:
+        text = (common.PLUGINS_DIR / "tasks.panel" / "main.lua").read_text(encoding="utf-8")
+        stale = text.replace(sync_stdlib.BEGIN_LINE, sync_stdlib.BEGIN_LINE + " stale", 1)
+        self.assertNotEqual(stale, text)
+        errors = sync_stdlib.check_text(stale)
+        self.assertTrue(any("stale" in error for error in errors), errors)
+
+        duplicate = (
+            "local function trim(value)\n"
+            "  return value\n"
+            "end\n"
+        )
+        errors = sync_stdlib.check_text(duplicate)
+        self.assertTrue(any("duplicates scripts/stdlib.lua" in error for error in errors), errors)
+
+    def test_replace_block_requires_markers(self) -> None:
+        with self.assertRaises(ValueError):
+            sync_stdlib.replace_block("local function trim(value)\n  return value\nend\n")
 
 
 class ValidateTests(unittest.TestCase):

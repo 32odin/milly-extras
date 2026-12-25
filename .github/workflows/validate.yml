@@ -16,9 +16,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Install Lua 5.4
+        run: sudo apt-get update && sudo apt-get install -y lua5.4
       - name: Validate repository content
         run: python3 scripts/validate.py
-      - name: Tooling tests
+      - name: Tooling and Lua tests
         run: python3 -m unittest discover -s scripts -p "test_*.py" -v
       - name: Build unsigned packages
         run: python3 scripts/pack.py --out dist

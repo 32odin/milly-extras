@@ -19,10 +19,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install minisign
+      - name: Install minisign and Lua 5.4
         run: |
           sudo apt-get update
-          sudo apt-get install -y minisign
+          sudo apt-get install -y minisign lua5.4
       - name: Validate repository content
         run: python3 scripts/validate.py
       - name: Tooling tests

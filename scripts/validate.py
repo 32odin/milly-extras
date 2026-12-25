@@ -8,6 +8,7 @@ from pathlib import Path
 
 import common
 import catalog as catalog_tool
+import sync_stdlib
 from common import (
     BUILTIN_PLUGIN_IDS,
     BUILTIN_THEME_NAMES,
@@ -135,6 +136,18 @@ def validate_plugin(folder: Path) -> list[str]:
     for required in ("main.lua", "README.md", "LICENSE"):
         if not (folder / required).is_file():
             errors.append(f"plugins/{folder_id}: {required} is missing")
+
+    main_lua = folder / "main.lua"
+    if main_lua.is_file():
+        try:
+            main_text = main_lua.read_text(encoding="utf-8")
+        except UnicodeDecodeError as error:
+            errors.append(f"plugins/{folder_id}/main.lua: not UTF-8: {error}")
+        else:
+            errors.extend(
+                f"plugins/{folder_id}/main.lua: {message}"
+                for message in sync_stdlib.check_text(main_text)
+            )
 
     allowed_root = {"manifest.toml", "main.lua", "README.md", "LICENSE"}
     for child in sorted(folder.iterdir()):

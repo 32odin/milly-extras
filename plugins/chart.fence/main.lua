@@ -4,35 +4,11 @@
 -- Chart series colours are content colours (Brush::Color is the documented
 -- exception for charts), chosen to keep >= 3:1 contrast on both light editor
 -- backgrounds (#ffffff) and dark ones (#0f131a) while staying hue-distinct.
-local PALETTE = {
-  "#2563eb",
-  "#15803d",
-  "#b45309",
-  "#dc2626",
-  "#7c3aed",
-  "#0e7490",
-  "#be185d",
-  "#4d7c0f",
-}
 
-local function trim(value)
-  if type(value) ~= "string" then
-    return ""
-  end
-  local text = value:gsub("^%s+", "")
-  text = text:gsub("%s+$", "")
-  return text
-end
-
-local function clamp(value, low, high)
-  if value < low then
-    return low
-  end
-  if value > high then
-    return high
-  end
-  return value
-end
+-- BEGIN SHARED STDLIB (generated from scripts/stdlib.lua by scripts/sync_stdlib.py; do not edit)
+-- Shared helper library for milly-extras Lua packs.
+-- Generated into each plugin main.lua by scripts/sync_stdlib.py; edit here only.
+-- Keep this file self-contained and dependency-free: Milly disables require.
 
 local function utf8_chars(value)
   local chars = {}
@@ -55,14 +31,42 @@ local function utf8_chars(value)
 end
 
 local function utf8_len(value)
-  return #utf8_chars(value)
+  local count = 0
+  for i = 1, #value do
+    local byte = value:byte(i)
+    if byte < 128 or byte >= 192 then
+      count = count + 1
+    end
+  end
+  return count
 end
 
-local function est_width(value, size)
-  return utf8_len(value) * size * 0.58
+local function trim(value)
+  if type(value) ~= "string" then
+    return ""
+  end
+  local text = value:gsub("^%s+", "")
+  return (text:gsub("%s+$", ""))
+end
+
+local function clamp(value, low, high)
+  if value < low then
+    return low
+  end
+  if value > high then
+    return high
+  end
+  return value
+end
+
+-- Average glyph width in ems. Cards/panels use 0.56; chart uses 0.58 and
+-- music blocks 0.62 to match their layout grids, so callers may override it.
+local function est_width(value, size, factor)
+  return utf8_len(value) * size * (factor or 0.56)
 end
 
 local function fit_text(value, max_chars)
+  value = tostring(value or "")
   local chars = utf8_chars(value)
   if #chars <= max_chars then
     return value
@@ -77,6 +81,23 @@ local function fit_text(value, max_chars)
   return table.concat(out) .. "…"
 end
 
+local function fit_text_width(value, size, max_width, factor)
+  value = tostring(value or "")
+  local unit = factor or 0.56
+  if est_width(value, size, unit) <= max_width then
+    return value
+  end
+  local chars = utf8_chars(value)
+  local limit = math.max(1, math.floor(max_width / (size * unit)))
+  if #chars <= limit then
+    return value
+  end
+  if limit <= 1 then
+    return "…"
+  end
+  return table.concat(chars, "", 1, limit - 1) .. "…"
+end
+
 local function split_lines(body)
   local lines = {}
   local text = (body or "") .. "\n"
@@ -86,6 +107,66 @@ local function split_lines(body)
   return lines
 end
 
+local function page_target(target)
+  if type(target) == "table" and target.items then
+    return target.items, target
+  end
+  return target, nil
+end
+
+local function add_text(target, value, x, y, size, color)
+  if value == nil or value == "" then
+    return
+  end
+  local items, page = page_target(target)
+  size = size or (page and page.base)
+  local text = tostring(value)
+  items[#items + 1] = {
+    text = text,
+    x = x,
+    y = y,
+    size = size,
+    color = color or "text",
+  }
+  if page and page.max_x then
+    local factor = page.text_factor or 0.56
+    page.max_x = math.max(page.max_x, x + est_width(text, size, factor))
+  end
+end
+
+local function add_rect(target, x, y, w, h, radius, fill, stroke, stroke_width)
+  local items, page = page_target(target)
+  local rect = { x = x, y = y, w = w, h = h }
+  if radius then
+    rect.radius = radius
+  end
+  if fill then
+    rect.fill = fill
+  end
+  if stroke then
+    rect.stroke = stroke
+    rect.stroke_width = stroke_width or 1
+  end
+  items[#items + 1] = { rect = rect }
+  if page and page.max_x then
+    page.max_x = math.max(page.max_x, x + w)
+  end
+end
+-- END SHARED STDLIB
+
+local PALETTE = {
+  "#2563eb",
+  "#15803d",
+  "#b45309",
+  "#dc2626",
+  "#7c3aed",
+  "#0e7490",
+  "#be185d",
+  "#4d7c0f",
+}
+
+local WIDTH_FACTOR = 0.58
+
 local function format_number(value)
   if math.abs(value - math.floor(value + 0.5)) < 0.0001 then
     return tostring(math.floor(value + 0.5))
@@ -94,20 +175,6 @@ local function format_number(value)
   text = text:gsub("0+$", "")
   text = text:gsub("%.$", "")
   return text
-end
-
-local function add_text(page, value, x, y, size, color)
-  if value == nil or value == "" then
-    return
-  end
-  size = size or page.base
-  page.items[#page.items + 1] = {
-    text = tostring(value),
-    x = x,
-    y = y,
-    size = size,
-    color = color or "text",
-  }
 end
 
 local function add_line(page, x1, y1, x2, y2, color, width)
@@ -121,21 +188,6 @@ local function add_line(page, x1, y1, x2, y2, color, width)
       width = width or 1,
     },
   }
-end
-
-local function add_rect(page, x, y, w, h, radius, fill, stroke, stroke_width)
-  local rect = { x = x, y = y, w = w, h = h }
-  if radius then
-    rect.radius = radius
-  end
-  if fill then
-    rect.fill = fill
-  end
-  if stroke then
-    rect.stroke = stroke
-    rect.stroke_width = stroke_width or 1
-  end
-  page.items[#page.items + 1] = { rect = rect }
 end
 
 local function add_path(page, segments, fill, stroke, stroke_width)
@@ -544,14 +596,14 @@ end
 
 local function add_title(page, options)
   if options.title and options.title ~= "" then
-    add_text(page, fit_text(options.title, math.floor((page.width - 16) / (page.base * 0.58))), 8, 4, page.base + 2, "text")
+    add_text(page, fit_text(options.title, math.floor((page.width - 16) / (page.base * WIDTH_FACTOR))), 8, 4, page.base + 2, "text")
     return 32
   end
   return 14
 end
 
 local function add_hint(page, start, message)
-  add_text(page, fit_text(message, math.floor((page.width - 16) / (page.base * 0.58))), 8, start, math.max(10, page.base - 2), "text-muted")
+  add_text(page, fit_text(message, math.floor((page.width - 16) / (page.base * WIDTH_FACTOR))), 8, start, math.max(10, page.base - 2), "text-muted")
   return start + page.base * 1.4
 end
 
@@ -577,7 +629,7 @@ local function render_axes(page, options, data, values)
     local y = bottom - plot_h * fraction
     add_line(page, left, y, right, y, step == 0 and "border" or "text-muted", 1)
     local label = format_number(max_value * fraction)
-    add_text(page, label, math.max(2, left - 8 - est_width(label, tick_size)), y - tick_size / 2, tick_size, "text-muted")
+    add_text(page, label, math.max(2, left - 8 - est_width(label, tick_size, WIDTH_FACTOR)), y - tick_size / 2, tick_size, "text-muted")
   end
   add_line(page, left, top, left, bottom, "border", 1)
   return left, top, right, bottom, plot_w, plot_h, max_value
@@ -588,7 +640,7 @@ local function render_bar_line(page, options, data, kind)
   local count = #data
   local slot = plot_w / count
   local label_size = math.max(9, page.base - 3)
-  local max_chars = math.max(2, math.floor((slot - 2) / (label_size * 0.58)))
+  local max_chars = math.max(2, math.floor((slot - 2) / (label_size * WIDTH_FACTOR)))
   local palette = kind == "bar" and "accent" or "accent"
   if kind == "bar" then
     local bar_w = clamp(slot * 0.62, 4, 36)
@@ -601,12 +653,12 @@ local function render_bar_line(page, options, data, kind)
         add_rect(page, x, y, bar_w, h, math.min(3, bar_w / 2), palette)
       end
       local label = fit_text(item.label, max_chars)
-      local label_x = x + (bar_w - est_width(label, label_size)) / 2
+      local label_x = x + (bar_w - est_width(label, label_size, WIDTH_FACTOR)) / 2
       add_text(page, label, math.max(left, label_x), bottom + 6, label_size, "text-muted")
       if count <= 14 and slot >= 18 then
         local value = format_number(item.value)
         local value_size = math.max(9, page.base - 4)
-        local value_x = x + (bar_w - est_width(value, value_size)) / 2
+        local value_x = x + (bar_w - est_width(value, value_size, WIDTH_FACTOR)) / 2
         add_text(page, value, math.max(left, value_x), math.max(top, y - value_size - 2), value_size, "text-muted")
       end
     end
@@ -624,7 +676,7 @@ local function render_bar_line(page, options, data, kind)
     end
     add_rect(page, x - 2.5, y - 2.5, 5, 5, 1.5, "accent")
     local label = fit_text(item.label, max_chars)
-    add_text(page, label, math.max(left, x - est_width(label, label_size) / 2), bottom + 6, label_size, "text-muted")
+    add_text(page, label, math.max(left, x - est_width(label, label_size, WIDTH_FACTOR) / 2), bottom + 6, label_size, "text-muted")
   end
   if #segments >= 2 then
     add_path(page, segments, nil, "accent", 2)
@@ -690,7 +742,7 @@ local function render_pie(page, options, data)
   end
   local legend_x = cx + radius + 20
   local legend_w = math.max(80, page.width - legend_x - 12)
-  local label_max = math.max(4, math.floor((legend_w - 18) / (page.base * 0.58)))
+  local label_max = math.max(4, math.floor((legend_w - 18) / (page.base * WIDTH_FACTOR)))
   local legend_size = math.max(10, page.base - 1)
   for index, item in ipairs(positive) do
     local y = legend_y + (index - 1) * row
