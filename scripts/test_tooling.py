@@ -275,6 +275,25 @@ class ValidateTests(unittest.TestCase):
         errors = validate.validate_manifest(manifest, "demo.pack")
         self.assertTrue(any("api_version" in error for error in errors))
 
+    def test_manifest_accepts_every_host_permission(self) -> None:
+        manifest = dict(
+            self.manifest,
+            permissions={
+                "vault_read": True,
+                "vault_write": True,
+                "network": True,
+                "filesystem": True,
+                "microphone": True,
+                "git": True,
+            },
+        )
+        self.assertEqual(validate.validate_manifest(manifest, "demo.pack"), [])
+
+    def test_manifest_rejects_unknown_permission(self) -> None:
+        manifest = dict(self.manifest, permissions={"telepathy": True})
+        errors = validate.validate_manifest(manifest, "demo.pack")
+        self.assertTrue(any("unknown permission" in error for error in errors))
+
     def test_theme_rejects_low_contrast(self) -> None:
         folder = self.temp / "lowcontrast"
         folder.mkdir()

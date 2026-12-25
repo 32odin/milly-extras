@@ -36,8 +36,11 @@ BUILTIN_PLUGIN_IDS = frozenset(
 # Reserved by Milly built-in themes (aquilum-app/theme/src/lib.rs).
 BUILTIN_THEME_NAMES = frozenset({"light", "dark", "night", "paper", "dusk", "system"})
 
+# Mirror `milly_api::Permissions` (including the dangerous `git` permission
+# from API v14, ADR-0065) so the validator never rejects a manifest the host
+# accepts.
 PERMISSION_KEYS = frozenset(
-    {"vault_read", "vault_write", "network", "filesystem", "microphone"}
+    {"vault_read", "vault_write", "network", "filesystem", "microphone", "git"}
 )
 
 THEME_COLORS = (

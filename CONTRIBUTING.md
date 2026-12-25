@@ -23,7 +23,8 @@ of Origin и лицензией репозитория AGPL-3.0-only (см. `LIC
    Дополнительно можно `assets/**` (только безопасные относительные пути).
 3. `manifest.toml`:
    - `id` совпадает с папкой, `version` — semver (`x.y.z`);
-   - `api_version` не выше `MAX_API_VERSION` в `scripts/common.py` (сейчас 8);
+   - `api_version` не выше `MAX_API_VERSION` в `scripts/common.py` (актуальное
+     значение берётся из этого файла, а не из примеров);
    - `entry = "main.lua"`;
    - `permissions` перечисляет только реально нужные права, а `README.md`
      объясняет каждое из них;
