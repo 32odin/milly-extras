@@ -155,6 +155,35 @@ class PackTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 
+    def test_symbols_insert_is_a_valid_portable_pack(self) -> None:
+        import io
+        import zipfile
+
+        folder = common.PLUGINS_DIR / "symbols.insert"
+        self.assertEqual(validate.validate_plugin(folder), [])
+        manifest = common.load_toml(folder / "manifest.toml")
+        self.assertLessEqual(manifest["api_version"], common.MAX_API_VERSION)
+        self.assertEqual(manifest["permissions"], {"vault_write": True})
+        command_ids = [command["id"] for command in manifest["commands"]]
+        self.assertIn("symbols.open", command_ids)
+        self.assertIn("symbols.insert.degree", command_ids)
+        self.assertIn("symbols.insert.diameter", command_ids)
+        self.assertIn("symbols.insert.ruble", command_ids)
+        open_command = next(
+            command for command in manifest["commands"] if command["id"] == "symbols.open"
+        )
+        self.assertTrue(open_command.get("ribbon"))
+        main = (folder / "main.lua").read_text(encoding="utf-8")
+        self.assertIn('milly.setting(FAVORITES_KEY', main)
+        self.assertIn('ribbon = true', main)
+        self.assertIn('command:symbols.tab.', main)
+        self.assertIn('command:symbols.insert.', main)
+        self.assertIn('return { insert = glyph }', main)
+        name, data = pack.build_pack(folder)
+        self.assertEqual(name, "symbols.insert-0.1.0.millypack")
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
+
     def test_diagnostics_panel_is_a_valid_portable_pack(self) -> None:
         import io
         import zipfile

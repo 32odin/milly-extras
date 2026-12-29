@@ -505,6 +505,91 @@ test("music blocks parse chords and tabs", function()
   check(not has_text_containing(tab_scene, "Add notes"), "valid tab is not a placeholder")
 end)
 
+test("symbols picker opens a tabbed symbol grid", function()
+  local reg = load_plugin("symbols.insert")
+  check(reg.commands["symbols.open"].options.ribbon, "symbols open command is a ribbon button")
+  check(reg.settings["symbols.favorites"], "favorites setting is registered")
+
+  local scene = hits_scene(reg.commands["symbols.open"].fn({
+    note_path = "Notes/Plan.md",
+    settings = { ["symbols.favorites"] = "° ⌀ rub" },
+    font_size = 14,
+  }))
+  check(has_hit(scene, "command:symbols.tab.favorites"), "favorites tab hit")
+  check(has_hit(scene, "command:symbols.tab.recent"), "recent tab hit")
+  check(has_hit(scene, "command:symbols.tab.all"), "all tab hit")
+  check(has_hit(scene, "command:symbols.insert.degree"), "degree tile")
+  check(has_hit(scene, "command:symbols.insert.diameter"), "diameter tile")
+  check(has_hit(scene, "command:symbols.insert.ruble"), "ruble tile")
+  check(has_hit(scene, "command:symbols.insert.euro"), "euro tile")
+  check(has_exact_text(scene, "°"), "degree glyph is drawn")
+end)
+
+test("symbols picker favorites follow the setting", function()
+  local reg = load_plugin("symbols.insert")
+  local ctx = {
+    note_path = "Notes/Plan.md",
+    settings = { ["symbols.favorites"] = "° diameter rub not-a-symbol" },
+    font_size = 14,
+  }
+  local scene = hits_scene(reg.commands["symbols.tab.favorites"].fn(ctx))
+  check(has_hit(scene, "command:symbols.insert.degree"), "favorite degree")
+  check(has_hit(scene, "command:symbols.insert.diameter"), "favorite by name")
+  check(has_hit(scene, "command:symbols.insert.ruble"), "favorite alias")
+  check(not has_hit(scene, "command:symbols.insert.euro"), "non-favorite hidden")
+  check(not has_text_containing(scene, "not-a-symbol"), "unknown token is ignored")
+
+  local empty = hits_scene(reg.commands["symbols.tab.favorites"].fn({
+    note_path = "Notes/Plan.md",
+    settings = { ["symbols.favorites"] = "" },
+    font_size = 14,
+  }))
+  check(has_text_containing(empty, "No favorites yet"), "empty favorites hint")
+  check(not has_hit(empty, "command:symbols.insert.degree"), "no tiles for empty favorites")
+end)
+
+test("symbols picker remembers session recents", function()
+  local reg = load_plugin("symbols.insert")
+  local ctx = {
+    note_path = "Notes/Plan.md",
+    settings = { ["symbols.favorites"] = "" },
+    font_size = 14,
+  }
+  local empty = hits_scene(reg.commands["symbols.tab.recent"].fn(ctx))
+  check(has_text_containing(empty, "Recent symbols will appear"), "empty recent hint")
+
+  local degree = reg.commands["symbols.insert.degree"].fn(ctx)
+  eq(degree.insert, "°", "degree insertion text")
+  check(degree.message == nil, "insertion does not spam a toast")
+  local diameter = reg.commands["symbols.insert.diameter"].fn(ctx)
+  eq(diameter.insert, "⌀", "diameter insertion text")
+
+  local scene = hits_scene(reg.commands["symbols.tab.recent"].fn(ctx))
+  local order = {}
+  for _, hit in ipairs(scene.hits or {}) do
+    if hit.id:find("^command:symbols%.insert%.") then
+      order[#order + 1] = hit.id
+    end
+  end
+  eq(#order, 2, "two recent symbols")
+  eq(order[1], "command:symbols.insert.diameter", "newest symbol first")
+  eq(order[2], "command:symbols.insert.degree", "older symbol second")
+
+  reg.commands["symbols.insert.degree"].fn(ctx)
+  local updated = hits_scene(reg.commands["symbols.tab.recent"].fn(ctx))
+  local counts = {}
+  local first = nil
+  for _, hit in ipairs(updated.hits or {}) do
+    if hit.id:find("^command:symbols%.insert%.") then
+      counts[hit.id] = (counts[hit.id] or 0) + 1
+      first = first or hit.id
+    end
+  end
+  eq(first, "command:symbols.insert.degree", "reused symbol moves to front")
+  eq(counts["command:symbols.insert.degree"], 1, "recent list has no duplicates")
+  eq(counts["command:symbols.insert.diameter"], 1, "older recent symbol kept")
+end)
+
 io.write(string.format("\n%d passed, %d failed\n", passed, failed))
 if failed > 0 then
   os.exit(1)
