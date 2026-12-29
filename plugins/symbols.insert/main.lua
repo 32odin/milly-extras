@@ -1,9 +1,10 @@
--- Insert special symbols at the caret: favorites, session recents and the
--- classic set in a compact tabbed grid.
+-- Insert special symbols and emoji at the caret: favorites, session recents,
+-- the classic symbol grid and a curated emoji grid.
 
 local FAVORITES_KEY = "symbols.favorites"
 local DEFAULT_FAVORITES = "° ⌀ ₽"
 local RECENT_LIMIT = 12
+local CUSTOM_TOKEN_LIMIT = 64
 
 local WIDTH = 396
 local PAD = 8
@@ -212,6 +213,57 @@ local SYMBOLS = {
   { id = "quote_right", glyph = "»", label = "Close quote" },
 }
 
+local EMOJIS = {
+  { id = "grin", glyph = "😀", label = "Grin" },
+  { id = "joy", glyph = "😂", label = "Tears of joy" },
+  { id = "smile", glyph = "😊", label = "Smile" },
+  { id = "heart_eyes", glyph = "😍", label = "Heart eyes" },
+  { id = "cool", glyph = "😎", label = "Cool" },
+  { id = "thinking", glyph = "🤔", label = "Thinking" },
+  { id = "wink", glyph = "😉", label = "Wink" },
+  { id = "cry", glyph = "😭", label = "Crying" },
+  { id = "angry", glyph = "😡", label = "Angry" },
+  { id = "sleeping", glyph = "😴", label = "Sleeping" },
+  { id = "mind_blown", glyph = "🤯", label = "Mind blown" },
+  { id = "party_face", glyph = "🥳", label = "Party" },
+  { id = "thumbs_up", glyph = "👍", label = "Thumbs up" },
+  { id = "thumbs_down", glyph = "👎", label = "Thumbs down" },
+  { id = "ok_hand", glyph = "👌", label = "OK" },
+  { id = "thanks", glyph = "🙏", label = "Thanks" },
+  { id = "clap", glyph = "👏", label = "Clap" },
+  { id = "handshake", glyph = "🤝", label = "Handshake" },
+  { id = "muscle", glyph = "💪", label = "Muscle" },
+  { id = "eyes", glyph = "👀", label = "Eyes" },
+  { id = "victory", glyph = "✌️", label = "Victory" },
+  { id = "heart", glyph = "❤️", label = "Heart" },
+  { id = "broken_heart", glyph = "💔", label = "Broken heart" },
+  { id = "fire", glyph = "🔥", label = "Fire" },
+  { id = "star", glyph = "⭐", label = "Star" },
+  { id = "sparkles", glyph = "✨", label = "Sparkles" },
+  { id = "check", glyph = "✅", label = "Check" },
+  { id = "cross", glyph = "❌", label = "Cross" },
+  { id = "warning", glyph = "⚠️", label = "Warning" },
+  { id = "exclamation", glyph = "❗", label = "Exclamation" },
+  { id = "question", glyph = "❓", label = "Question" },
+  { id = "idea", glyph = "💡", label = "Idea" },
+  { id = "pin", glyph = "📌", label = "Pin" },
+  { id = "memo", glyph = "📝", label = "Memo" },
+  { id = "calendar", glyph = "📅", label = "Calendar" },
+  { id = "alarm", glyph = "⏰", label = "Alarm" },
+  { id = "celebrate", glyph = "🎉", label = "Celebrate" },
+  { id = "rocket", glyph = "🚀", label = "Rocket" },
+  { id = "target", glyph = "🎯", label = "Target" },
+  { id = "link", glyph = "🔗", label = "Link" },
+  { id = "paperclip", glyph = "📎", label = "Paperclip" },
+  { id = "coffee", glyph = "☕", label = "Coffee" },
+  { id = "sun", glyph = "☀️", label = "Sun" },
+  { id = "moon", glyph = "🌙", label = "Moon" },
+  { id = "snowflake", glyph = "❄️", label = "Snowflake" },
+  { id = "music", glyph = "🎵", label = "Music" },
+  { id = "camera", glyph = "📷", label = "Camera" },
+  { id = "laptop", glyph = "💻", label = "Laptop" },
+}
+
 local BY_GLYPH = {}
 local BY_TOKEN = {}
 local ALIASES = {
@@ -226,22 +278,27 @@ local ALIASES = {
   uah = "hryvnia",
   kzt = "tenge",
   btc = "bitcoin",
+  emoji_grin = "grin",
+  emoji_heart = "heart",
+  emoji_check = "check",
 }
-for _, symbol in ipairs(SYMBOLS) do
-  BY_GLYPH[symbol.glyph] = symbol
-  BY_TOKEN[symbol.id] = symbol
+for _, catalog in ipairs({ SYMBOLS, EMOJIS }) do
+  for _, symbol in ipairs(catalog) do
+    BY_GLYPH[symbol.glyph] = symbol
+    BY_TOKEN[symbol.id] = symbol
+  end
 end
 for alias, id in pairs(ALIASES) do
   BY_TOKEN[alias] = BY_TOKEN[id]
 end
 
 local state = {
-  tab = "all",
+  tab = "symbols",
   recent = {},
 }
 
 milly.setting(FAVORITES_KEY, "Favorite symbols", DEFAULT_FAVORITES, {
-  description = "Glyphs or names separated by spaces, e.g. ° ⌀ ₽ euro",
+  description = "Glyphs, emoji or names separated by spaces, e.g. ° ⌀ ₽ 😀 ✓",
   group = "Symbols",
   order = 10,
 })
@@ -263,8 +320,11 @@ local function favorite_symbols(ctx)
   local seen = {}
   for token in tostring(raw):gmatch("[^%s,;]+") do
     local symbol = symbol_for_token(token)
-    if symbol and not seen[symbol.id] then
-      seen[symbol.id] = true
+    if not symbol and #token <= CUSTOM_TOKEN_LIMIT then
+      symbol = { id = token, glyph = token, label = "" }
+    end
+    if symbol and not seen[symbol.glyph] then
+      seen[symbol.glyph] = true
       result[#result + 1] = symbol
     end
   end
@@ -273,19 +333,17 @@ end
 
 local function recent_symbols()
   local result = {}
-  for _, id in ipairs(state.recent) do
-    local symbol = BY_TOKEN[id]
-    if symbol then
-      result[#result + 1] = symbol
-    end
+  for _, glyph in ipairs(state.recent) do
+    local symbol = BY_GLYPH[glyph] or { id = glyph, glyph = glyph, label = "" }
+    result[#result + 1] = symbol
   end
   return result
 end
 
-local function remember(symbol_id)
-  local next_recent = { symbol_id }
+local function remember(glyph)
+  local next_recent = { glyph }
   for _, known in ipairs(state.recent) do
-    if known ~= symbol_id and #next_recent < RECENT_LIMIT then
+    if known ~= glyph and #next_recent < RECENT_LIMIT then
       next_recent[#next_recent + 1] = known
     end
   end
@@ -297,6 +355,8 @@ local function tab_symbols(ctx, tab)
     return favorite_symbols(ctx)
   elseif tab == "recent" then
     return recent_symbols()
+  elseif tab == "emoji" then
+    return EMOJIS
   end
   return SYMBOLS
 end
@@ -310,9 +370,13 @@ local function empty_hint(tab)
   return "No symbols available."
 end
 
+local function is_tab(tab)
+  return tab == "favorites" or tab == "recent" or tab == "symbols" or tab == "emoji"
+end
+
 local function render(ctx, tab)
-  if tab ~= "favorites" and tab ~= "recent" and tab ~= "all" then
-    tab = "all"
+  if not is_tab(tab) then
+    tab = "symbols"
   end
   state.tab = tab
   local base = clamp(tonumber(ctx and ctx.font_size) or 14, 10, 18)
@@ -320,13 +384,14 @@ local function render(ctx, tab)
   local hits = {}
   local y = PAD
 
-  add_text(scene, "Symbols", PAD, y, base + 4, "text")
+  add_text(scene, "Symbols & emoji", PAD, y, base + 4, "text")
   y = y + (base + 4) * 1.4
 
   local tabs = {
     { id = "favorites", label = "Favorites" },
     { id = "recent", label = "Recent" },
-    { id = "all", label = "All" },
+    { id = "symbols", label = "Symbols" },
+    { id = "emoji", label = "Emoji" },
   }
   local tab_gap = 4
   local tab_w = (WIDTH - PAD * 2 - tab_gap * (#tabs - 1)) / #tabs
@@ -395,18 +460,20 @@ local function render(ctx, tab)
       glyph_size,
       "text"
     )
-    local label = fit_text_width(symbol.label, 9, CELL_W - 8)
-    local label_w = est_width(label, 9)
-    add_text(
-      scene,
-      label,
-      x + math.max(3, (CELL_W - label_w) / 2),
-      top + 31,
-      9,
-      "text-muted"
-    )
+    if symbol.label ~= "" then
+      local label = fit_text_width(symbol.label, 9, CELL_W - 8)
+      local label_w = est_width(label, 9)
+      add_text(
+        scene,
+        label,
+        x + math.max(3, (CELL_W - label_w) / 2),
+        top + 31,
+        9,
+        "text-muted"
+      )
+    end
     hits[#hits + 1] = {
-      id = "command:symbols.insert." .. symbol.id,
+      id = "command:symbols.insert|" .. symbol.glyph,
       x = x,
       y = top,
       w = CELL_W,
@@ -432,7 +499,8 @@ end
 
 register_tab("favorites")
 register_tab("recent")
-register_tab("all")
+register_tab("symbols")
+register_tab("emoji")
 
 milly.command("symbols.open", "⌀ Symbols", function(ctx)
   return render(ctx, state.tab)
@@ -442,14 +510,14 @@ end, {
   check = has_note,
 })
 
-for _, symbol in ipairs(SYMBOLS) do
-  local id = symbol.id
-  local glyph = symbol.glyph
-  milly.command("symbols.insert." .. id, "Symbols: " .. symbol.label .. " (" .. glyph .. ")", function()
-    remember(id)
-    return { insert = glyph }
-  end, {
-    menus = {},
-    check = has_note,
-  })
-end
+milly.command("symbols.insert", "Symbols: insert", function(ctx)
+  local glyph = ctx and ctx.args and ctx.args.value
+  if type(glyph) ~= "string" or glyph == "" then
+    return {}
+  end
+  remember(glyph)
+  return { insert = glyph }
+end, {
+  menus = {},
+  check = has_note,
+})

@@ -164,11 +164,22 @@ class PackTests(unittest.TestCase):
         manifest = common.load_toml(folder / "manifest.toml")
         self.assertLessEqual(manifest["api_version"], common.MAX_API_VERSION)
         self.assertEqual(manifest["permissions"], {"vault_write": True})
+        self.assertEqual(manifest["version"], "0.2.0")
+        self.assertEqual(manifest["api_version"], 18)
         command_ids = [command["id"] for command in manifest["commands"]]
-        self.assertIn("symbols.open", command_ids)
-        self.assertIn("symbols.insert.degree", command_ids)
-        self.assertIn("symbols.insert.diameter", command_ids)
-        self.assertIn("symbols.insert.ruble", command_ids)
+        self.assertEqual(
+            sorted(command_ids),
+            sorted(
+                [
+                    "symbols.open",
+                    "symbols.insert",
+                    "symbols.tab.favorites",
+                    "symbols.tab.recent",
+                    "symbols.tab.symbols",
+                    "symbols.tab.emoji",
+                ]
+            ),
+        )
         open_command = next(
             command for command in manifest["commands"] if command["id"] == "symbols.open"
         )
@@ -177,10 +188,13 @@ class PackTests(unittest.TestCase):
         self.assertIn('milly.setting(FAVORITES_KEY', main)
         self.assertIn('ribbon = true', main)
         self.assertIn('command:symbols.tab.', main)
-        self.assertIn('command:symbols.insert.', main)
+        self.assertIn('command:symbols.insert|', main)
+        self.assertIn('ctx.args.value', main)
         self.assertIn('return { insert = glyph }', main)
+        self.assertIn('local EMOJIS = {', main)
+        self.assertIn('😀', main)
         name, data = pack.build_pack(folder)
-        self.assertEqual(name, "symbols.insert-0.1.0.millypack")
+        self.assertEqual(name, "symbols.insert-0.2.0.millypack")
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual(archive.namelist(), ["manifest.toml", "main.lua"])
 

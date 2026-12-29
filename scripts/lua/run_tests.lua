@@ -505,39 +505,71 @@ test("music blocks parse chords and tabs", function()
   check(not has_text_containing(tab_scene, "Add notes"), "valid tab is not a placeholder")
 end)
 
-test("symbols picker opens a tabbed symbol grid", function()
+local function insert_ids(scene)
+  local ids = {}
+  for _, hit in ipairs((scene and scene.hits) or {}) do
+    if hit.id:sub(1, 23) == "command:symbols.insert|" then
+      ids[#ids + 1] = hit.id
+    end
+  end
+  return ids
+end
+
+local function has_any_hit(scene, expected)
+  for _, hit in ipairs((scene and scene.hits) or {}) do
+    if hit.id == expected then
+      return true
+    end
+  end
+  return false
+end
+
+test("symbols picker opens tabbed symbol and emoji grids", function()
   local reg = load_plugin("symbols.insert")
   check(reg.commands["symbols.open"].options.ribbon, "symbols open command is a ribbon button")
   check(reg.settings["symbols.favorites"], "favorites setting is registered")
+  check(reg.commands["symbols.insert"], "generic insert command is registered")
 
-  local scene = hits_scene(reg.commands["symbols.open"].fn({
+  local ctx = {
     note_path = "Notes/Plan.md",
     settings = { ["symbols.favorites"] = "° ⌀ rub" },
     font_size = 14,
-  }))
-  check(has_hit(scene, "command:symbols.tab.favorites"), "favorites tab hit")
-  check(has_hit(scene, "command:symbols.tab.recent"), "recent tab hit")
-  check(has_hit(scene, "command:symbols.tab.all"), "all tab hit")
-  check(has_hit(scene, "command:symbols.insert.degree"), "degree tile")
-  check(has_hit(scene, "command:symbols.insert.diameter"), "diameter tile")
-  check(has_hit(scene, "command:symbols.insert.ruble"), "ruble tile")
-  check(has_hit(scene, "command:symbols.insert.euro"), "euro tile")
+  }
+  local scene = hits_scene(reg.commands["symbols.open"].fn(ctx))
+  check(has_any_hit(scene, "command:symbols.tab.favorites"), "favorites tab hit")
+  check(has_any_hit(scene, "command:symbols.tab.recent"), "recent tab hit")
+  check(has_any_hit(scene, "command:symbols.tab.symbols"), "symbols tab hit")
+  check(has_any_hit(scene, "command:symbols.tab.emoji"), "emoji tab hit")
+  check(has_any_hit(scene, "command:symbols.insert|°"), "degree tile")
+  check(has_any_hit(scene, "command:symbols.insert|⌀"), "diameter tile")
+  check(has_any_hit(scene, "command:symbols.insert|₽"), "ruble tile")
+  check(has_any_hit(scene, "command:symbols.insert|€"), "euro tile")
   check(has_exact_text(scene, "°"), "degree glyph is drawn")
+  eq(#insert_ids(scene), 48, "classic symbol grid size")
+
+  local emoji = hits_scene(reg.commands["symbols.tab.emoji"].fn(ctx))
+  check(has_any_hit(emoji, "command:symbols.insert|😀"), "grin emoji tile")
+  check(has_any_hit(emoji, "command:symbols.insert|✅"), "check emoji tile")
+  check(has_any_hit(emoji, "command:symbols.insert|❤️"), "heart emoji tile")
+  check(has_exact_text(emoji, "😀"), "emoji glyph is drawn")
+  eq(#insert_ids(emoji), 48, "emoji grid size")
 end)
 
-test("symbols picker favorites follow the setting", function()
+test("symbols picker favorites accept arbitrary glyphs and emoji", function()
   local reg = load_plugin("symbols.insert")
   local ctx = {
     note_path = "Notes/Plan.md",
-    settings = { ["symbols.favorites"] = "° diameter rub not-a-symbol" },
+    settings = { ["symbols.favorites"] = "° diameter rub ✓ 🦀 euro" },
     font_size = 14,
   }
   local scene = hits_scene(reg.commands["symbols.tab.favorites"].fn(ctx))
-  check(has_hit(scene, "command:symbols.insert.degree"), "favorite degree")
-  check(has_hit(scene, "command:symbols.insert.diameter"), "favorite by name")
-  check(has_hit(scene, "command:symbols.insert.ruble"), "favorite alias")
-  check(not has_hit(scene, "command:symbols.insert.euro"), "non-favorite hidden")
-  check(not has_text_containing(scene, "not-a-symbol"), "unknown token is ignored")
+  check(has_any_hit(scene, "command:symbols.insert|°"), "favorite degree")
+  check(has_any_hit(scene, "command:symbols.insert|⌀"), "favorite by name")
+  check(has_any_hit(scene, "command:symbols.insert|₽"), "favorite alias")
+  check(has_any_hit(scene, "command:symbols.insert|✓"), "arbitrary custom glyph")
+  check(has_any_hit(scene, "command:symbols.insert|🦀"), "arbitrary emoji")
+  check(has_any_hit(scene, "command:symbols.insert|€"), "favorite euro by name")
+  check(not has_any_hit(scene, "command:symbols.insert|¥"), "non-favorite hidden")
 
   local empty = hits_scene(reg.commands["symbols.tab.favorites"].fn({
     note_path = "Notes/Plan.md",
@@ -545,10 +577,10 @@ test("symbols picker favorites follow the setting", function()
     font_size = 14,
   }))
   check(has_text_containing(empty, "No favorites yet"), "empty favorites hint")
-  check(not has_hit(empty, "command:symbols.insert.degree"), "no tiles for empty favorites")
+  check(#insert_ids(empty) == 0, "no tiles for empty favorites")
 end)
 
-test("symbols picker remembers session recents", function()
+test("symbols picker inserts values and remembers session recents", function()
   local reg = load_plugin("symbols.insert")
   local ctx = {
     note_path = "Notes/Plan.md",
@@ -558,36 +590,34 @@ test("symbols picker remembers session recents", function()
   local empty = hits_scene(reg.commands["symbols.tab.recent"].fn(ctx))
   check(has_text_containing(empty, "Recent symbols will appear"), "empty recent hint")
 
-  local degree = reg.commands["symbols.insert.degree"].fn(ctx)
+  local missing = reg.commands["symbols.insert"].fn({ args = {} })
+  eq(missing.insert, nil, "missing argument inserts nothing")
+  local degree = reg.commands["symbols.insert"].fn({ args = { value = "°" } })
   eq(degree.insert, "°", "degree insertion text")
   check(degree.message == nil, "insertion does not spam a toast")
-  local diameter = reg.commands["symbols.insert.diameter"].fn(ctx)
+  local diameter = reg.commands["symbols.insert"].fn({ args = { value = "⌀" } })
   eq(diameter.insert, "⌀", "diameter insertion text")
+  local emoji = reg.commands["symbols.insert"].fn({ args = { value = "😀" } })
+  eq(emoji.insert, "😀", "emoji insertion text")
 
   local scene = hits_scene(reg.commands["symbols.tab.recent"].fn(ctx))
-  local order = {}
-  for _, hit in ipairs(scene.hits or {}) do
-    if hit.id:find("^command:symbols%.insert%.") then
-      order[#order + 1] = hit.id
-    end
-  end
-  eq(#order, 2, "two recent symbols")
-  eq(order[1], "command:symbols.insert.diameter", "newest symbol first")
-  eq(order[2], "command:symbols.insert.degree", "older symbol second")
+  local order = insert_ids(scene)
+  eq(#order, 3, "three recent values")
+  eq(order[1], "command:symbols.insert|😀", "newest emoji first")
+  eq(order[2], "command:symbols.insert|⌀", "older symbol second")
+  eq(order[3], "command:symbols.insert|°", "oldest symbol third")
 
-  reg.commands["symbols.insert.degree"].fn(ctx)
+  reg.commands["symbols.insert"].fn({ args = { value = "°" } })
   local updated = hits_scene(reg.commands["symbols.tab.recent"].fn(ctx))
   local counts = {}
   local first = nil
-  for _, hit in ipairs(updated.hits or {}) do
-    if hit.id:find("^command:symbols%.insert%.") then
-      counts[hit.id] = (counts[hit.id] or 0) + 1
-      first = first or hit.id
-    end
+  for _, id in ipairs(insert_ids(updated)) do
+    counts[id] = (counts[id] or 0) + 1
+    first = first or id
   end
-  eq(first, "command:symbols.insert.degree", "reused symbol moves to front")
-  eq(counts["command:symbols.insert.degree"], 1, "recent list has no duplicates")
-  eq(counts["command:symbols.insert.diameter"], 1, "older recent symbol kept")
+  eq(first, "command:symbols.insert|°", "reused symbol moves to front")
+  eq(counts["command:symbols.insert|°"], 1, "recent list has no duplicates")
+  eq(counts["command:symbols.insert|😀"], 1, "older recent emoji kept")
 end)
 
 io.write(string.format("\n%d passed, %d failed\n", passed, failed))

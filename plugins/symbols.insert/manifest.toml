@@ -1,9 +1,9 @@
 id = "symbols.insert"
 name = "Symbols picker"
-version = "0.1.0"
-api_version = 5
+version = "0.2.0"
+api_version = 18
 entry = "main.lua"
-description = "Insert special symbols from a compact ribbon card with favorites, recent symbols and a classic grid."
+description = "Insert special symbols and emoji from a compact ribbon card with favorites, recent items, a classic symbol grid and an emoji grid."
 author = "Milly community"
 repo = "https://github.com/32odin/milly-extras"
 homepage = "https://github.com/32odin/milly-extras/tree/main/plugins/symbols.insert"
@@ -18,6 +18,11 @@ ribbon = true
 menus = []
 
 [[commands]]
+id = "symbols.insert"
+title = "Symbols: insert"
+menus = []
+
+[[commands]]
 id = "symbols.tab.favorites"
 title = "Symbols: favorites"
 menus = []
@@ -28,246 +33,11 @@ title = "Symbols: recent"
 menus = []
 
 [[commands]]
-id = "symbols.tab.all"
-title = "Symbols: all"
+id = "symbols.tab.symbols"
+title = "Symbols: symbols"
 menus = []
 
 [[commands]]
-id = "symbols.insert.degree"
-title = "Symbols: Degree (°)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.diameter"
-title = "Symbols: Diameter (⌀)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.diameter_o"
-title = "Symbols: O slash (Ø)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.oslash"
-title = "Symbols: o slash (ø)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.plus_minus"
-title = "Symbols: Plus/minus (±)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.multiply"
-title = "Symbols: Multiply (×)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.divide"
-title = "Symbols: Divide (÷)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.minus"
-title = "Symbols: Minus (−)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.approx"
-title = "Symbols: Approx (≈)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.not_equal"
-title = "Symbols: Not equal (≠)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.less_equal"
-title = "Symbols: Less/equal (≤)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.greater_equal"
-title = "Symbols: Greater/equal (≥)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.sqrt"
-title = "Symbols: Sqrt (√)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.infinity"
-title = "Symbols: Infinity (∞)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.micro"
-title = "Symbols: Micro (µ)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.ohm"
-title = "Symbols: Ohm (Ω)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.superscript_two"
-title = "Symbols: Squared (²)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.superscript_three"
-title = "Symbols: Cubed (³)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.permille"
-title = "Symbols: Permille (‰)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.middle_dot"
-title = "Symbols: Middle dot (·)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.angle"
-title = "Symbols: Angle (∠)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.pi"
-title = "Symbols: Pi (π)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.sum"
-title = "Symbols: Sum (∑)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.integral"
-title = "Symbols: Integral (∫)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.ruble"
-title = "Symbols: Ruble (₽)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.euro"
-title = "Symbols: Euro (€)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.dollar"
-title = "Symbols: Dollar ($)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.pound"
-title = "Symbols: Pound (£)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.yen"
-title = "Symbols: Yen (¥)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.hryvnia"
-title = "Symbols: Hryvnia (₴)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.tenge"
-title = "Symbols: Tenge (₸)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.bitcoin"
-title = "Symbols: Bitcoin (₿)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.arrow_right"
-title = "Symbols: Right (→)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.arrow_left"
-title = "Symbols: Left (←)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.arrow_up"
-title = "Symbols: Up (↑)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.arrow_down"
-title = "Symbols: Down (↓)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.arrow_both"
-title = "Symbols: Both (↔)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.arrow_double"
-title = "Symbols: Implies (⇒)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.numero"
-title = "Symbols: Number (№)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.em_dash"
-title = "Symbols: Em dash (—)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.en_dash"
-title = "Symbols: En dash (–)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.ellipsis"
-title = "Symbols: Ellipsis (…)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.bullet"
-title = "Symbols: Bullet (•)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.copyright"
-title = "Symbols: Copyright (©)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.registered"
-title = "Symbols: Registered (®)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.trademark"
-title = "Symbols: Trademark (™)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.quote_left"
-title = "Symbols: Open quote («)"
-menus = []
-
-[[commands]]
-id = "symbols.insert.quote_right"
-title = "Symbols: Close quote (»)"
+id = "symbols.tab.emoji"
+title = "Symbols: emoji"
 menus = []
